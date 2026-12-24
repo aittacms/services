@@ -1,0 +1,107 @@
+Name: media-api
+Host: 127.0.0.1
+Port: 8080
+Timeout: 3000
+MaxConns: 10000
+MaxBytes: 1048576
+CpuThreshold: 900
+
+Log:
+  Mode: console
+  Encoding: json
+  Level: info
+  Stat: true
+
+Access:
+  ApiKey: ""
+  ApiKeySHA256: ""
+  ContextHook:
+    Endpoint: ""
+
+Storage:
+  Provider: local
+  Local:
+    Root: ./var/media
+    PublicPath: /media
+    PublicBaseURL: ""
+    UploadBaseURL: ""
+  COS:
+    Bucket: ""
+    Region: ""
+    Endpoint: ""
+    BaseURL: ""
+    SecretID: ""
+    SecretKey: ""
+    SessionToken: ""
+  OSS:
+    Bucket: ""
+    Region: ""
+    Endpoint: ""
+    BaseURL: ""
+    AccessKey: ""
+    SecretKey: ""
+
+Postgres:
+  DSN: ""
+
+Upload:
+  MaxFileSizeBytes: 524288000
+  CredentialTTLSeconds: 900
+  MultipartThresholdBytes: 20971520
+  MultipartPartSizeBytes: 8388608
+  MinPartSizeBytes: 0
+  TransferTimeoutSeconds: 600
+  AllowedMIMETypes:
+    - "image/*"
+    - "video/*"
+    - "audio/*"
+    - "application/pdf"
+  BlockedMIMETypes:
+    - "text/html"
+    - "application/xhtml+xml"
+    - "image/svg+xml"
+    - "application/javascript"
+    - "text/javascript"
+    - "application/x-sh"
+  AllowedExtensions: []
+  BlockedExtensions:
+    - ".html"
+    - ".htm"
+    - ".svg"
+    - ".js"
+    - ".mjs"
+    - ".sh"
+    - ".php"
+    - ".exe"
+
+Formats:
+  Version: 1
+  Definitions:
+    - Name: thumbnail
+      Width: 156
+      Height: 156
+      Fit: cover
+      Quality: 85
+      Output: png
+    - Name: small
+      Width: 500
+      Height: 500
+      Fit: inside
+      Quality: 85
+      Output: jpeg
+    - Name: medium
+      Width: 750
+      Height: 750
+      Fit: inside
+      Quality: 85
+      Output: jpeg
+    - Name: large
+      Width: 1000
+      Height: 1000
+      Fit: inside
+      Quality: 85
+      Output: jpeg
+
+CustomFields:
+  Strict: false
+  Definitions: []

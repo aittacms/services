@@ -1,0 +1,1963 @@
+openapi: 3.1.0
+info:
+  title: media-api
+  version: "2.0"
+servers:
+  - url: http://localhost
+    description: API server
+paths:
+  /v1/media/assets:
+    get:
+      summary: 分页筛选资产列表；支持 folderId/tag/checksumSha256/customFilter 查询。
+      operationId: ListAssets
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetListEnvelope'
+      parameters:
+        - name: folderId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: rootOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: mediaType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: mimeType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tag
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: visibility
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: checksumSha256
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: customFilter
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+      tags:
+        - media-api
+  /v1/media/assets/{assetId}:
+    get:
+      summary: 资产详情。
+      operationId: GetAsset
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetEnvelope'
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+      tags:
+        - media-api
+    delete:
+      summary: 软删除资产至回收站（If-Match 乐观锁）。
+      operationId: DeleteAsset
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema: {}
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAssetRequest'
+      tags:
+        - media-api
+    patch:
+      summary: 更新资产元数据、目录归属、Tags、CustomFields 或焦点坐标（If-Match 乐观锁）。
+      operationId: UpdateAsset
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetEnvelope'
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAssetRequest'
+      tags:
+        - media-api
+  /v1/media/assets/{assetId}/signed-url:
+    post:
+      summary: 签发资产临时访问 URL（私有资产必填签名访问）。
+      operationId: CreateSignedURL
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaSignedURLEnvelope'
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSignedURLRequest'
+      tags:
+        - media-api
+  /v1/media/capabilities:
+    get:
+      summary: 查询媒体库当前存储 Provider、大小/分片限制、安全黑白名单与风险提示、Format 与 CustomFields 能力。
+      operationId: GetCapabilities
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilitiesEnvelope'
+      tags:
+        - media-api
+  /v1/media/folders:
+    get:
+      summary: 分页查询逻辑目录。
+      operationId: ListFolders
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderListEnvelope'
+      parameters:
+        - name: parentId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: rootOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+      tags:
+        - media-api
+    post:
+      summary: 创建逻辑目录。
+      operationId: CreateFolder
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderEnvelope'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFolderRequest'
+      tags:
+        - media-api
+  /v1/media/folders/{folderId}:
+    get:
+      summary: 目录详情。
+      operationId: GetFolder
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderEnvelope'
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            type: string
+      tags:
+        - media-api
+    delete:
+      summary: 软删除空目录；非空目录返回 409 FOLDER_NOT_EMPTY。
+      operationId: DeleteFolder
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema: {}
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteFolderRequest'
+      tags:
+        - media-api
+    patch:
+      summary: 目录重命名或移动（不改写资产对象 Key 与 URL）。
+      operationId: UpdateFolder
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderEnvelope'
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFolderRequest'
+      tags:
+        - media-api
+  /v1/media/folders/tree:
+    get:
+      summary: 查询完整逻辑目录树。
+      operationId: GetFolderTree
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderTreeEnvelope'
+      tags:
+        - media-api
+  /v1/media/healthz:
+    get:
+      summary: 返回服务健康状态。
+      operationId: Health
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthEnvelope'
+      tags:
+        - media-api
+  /v1/media/mcp:
+    post:
+      summary: 同进程 MCP Streamable HTTP JSON-RPC 入口。
+      operationId: MCP
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema: {}
+      tags:
+        - media-api
+  /v1/media/metrics:
+    get:
+      summary: 受控 Prometheus 指标入口；需要实例 X-Media-Key。
+      operationId: Metrics
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema: {}
+      tags:
+        - media-api
+  /v1/media/openapi.json:
+    get:
+      summary: 运行时 OpenAPI 文档。
+      operationId: OpenAPI
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema: {}
+      tags:
+        - media-api
+  /v1/media/operations/{operationId}:
+    get:
+      summary: 查询异步清理 Operation 进度与结果。
+      operationId: GetOperation
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationEnvelope'
+      parameters:
+        - name: operationId
+          in: path
+          required: true
+          schema:
+            type: string
+      tags:
+        - media-api
+  /v1/media/readyz:
+    get:
+      summary: 返回受控就绪状态；需要实例 X-Media-Key。
+      operationId: Ready
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthEnvelope'
+      tags:
+        - media-api
+  /v1/media/swagger/:
+    get:
+      summary: Swagger UI。
+      operationId: Swagger
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema: {}
+      tags:
+        - media-api
+  /v1/media/trash-purges:
+    post:
+      summary: 批量永久清理回收站资产（SELECTED / DELETED_BEFORE / ALL）。
+      operationId: CreateTrashPurge
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationEnvelope'
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTrashPurgeRequest'
+      tags:
+        - media-api
+  /v1/media/trash/assets:
+    get:
+      summary: 回收站资产列表。
+      operationId: ListTrashAssets
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetListEnvelope'
+      parameters:
+        - name: folderId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: rootOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: mediaType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: mimeType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tag
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: visibility
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: checksumSha256
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: customFilter
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+      tags:
+        - media-api
+  /v1/media/trash/assets/{assetId}:
+    get:
+      summary: 回收站资产详情。
+      operationId: GetTrashAsset
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetEnvelope'
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+      tags:
+        - media-api
+    delete:
+      summary: 永久清理单个回收站资产（异步 Operation）。
+      operationId: PurgeTrashAsset
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationEnvelope'
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurgeAssetRequest'
+      tags:
+        - media-api
+  /v1/media/trash/assets/{assetId}/restorations:
+    post:
+      summary: 从回收站恢复资产。
+      operationId: RestoreTrashAsset
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetEnvelope'
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreAssetRequest'
+      tags:
+        - media-api
+  /v1/media/trash/folders:
+    get:
+      summary: 回收站目录列表。
+      operationId: ListTrashFolders
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderListEnvelope'
+      parameters:
+        - name: parentId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: rootOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+      tags:
+        - media-api
+  /v1/media/trash/folders/{folderId}:
+    get:
+      summary: 回收站目录详情。
+      operationId: GetTrashFolder
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderEnvelope'
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            type: string
+      tags:
+        - media-api
+    delete:
+      summary: 永久清理回收站目录树（异步 Operation）。
+      operationId: PurgeTrashFolder
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationEnvelope'
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurgeFolderRequest'
+      tags:
+        - media-api
+  /v1/media/trash/folders/{folderId}/restorations:
+    post:
+      summary: 从回收站恢复目录。
+      operationId: RestoreTrashFolder
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderEnvelope'
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreFolderRequest'
+      tags:
+        - media-api
+  /v1/media/uploads:
+    post:
+      summary: 创建上传单并签发临时直传卡券（单文件/批量/大文件分片合一）。
+      operationId: CreateUploads
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadOrderEnvelope'
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUploadsRequest'
+      tags:
+        - media-api
+  /v1/media/uploads/{uploadId}:
+    get:
+      summary: 查询上传单与各子项最新状态。
+      operationId: GetUpload
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadOrderEnvelope'
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          schema:
+            type: string
+      tags:
+        - media-api
+    delete:
+      summary: 取消上传单；仅清理未完成子项，已落库资产保持不变。
+      operationId: AbortUpload
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadOrderEnvelope'
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        $ref: '#/components/requestBodies/UploadIDRequest'
+      tags:
+        - media-api
+  /v1/media/uploads/{uploadId}/complete:
+    post:
+      summary: 确认直传完成并落库（支持整单确认或子项渐进确认，部分成功统一返回 200 OK 订单快照）。
+      operationId: CompleteUploads
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadOrderEnvelope'
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteUploadsRequest'
+      tags:
+        - media-api
+  /v1/media/uploads/{uploadId}/parts:
+    post:
+      summary: 为指定上传单下某分片子项补签分片 PUT 卡券（请求体必须指定 itemId）。
+      operationId: SignUploadParts
+      responses:
+        "200":
+          description: A successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUploadPartsEnvelope'
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUploadPartsRequest'
+      tags:
+        - media-api
+components:
+  schemas:
+    AssetIDRequest:
+      type: object
+      title: AssetIDRequest
+    AssetListData:
+      type: object
+      title: AssetListData
+      properties:
+        hasMore:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAsset'
+        nextCursor:
+          type: string
+      required:
+        - items
+        - hasMore
+    AssetListEnvelope:
+      type: object
+      title: AssetListEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/AssetListData'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    AssetListRequest:
+      type: object
+      title: AssetListRequest
+      properties:
+        checksumSha256:
+          type: string
+        cursor:
+          type: string
+        customFilter:
+          type: string
+        folderId:
+          type: string
+        limit:
+          type: integer
+          format: int32
+        mediaType:
+          type: string
+        mimeType:
+          type: string
+        query:
+          type: string
+        rootOnly:
+          type: boolean
+        sortBy:
+          type: string
+        sortOrder:
+          type: string
+        tag:
+          type: string
+        visibility:
+          type: string
+    CapabilitiesData:
+      type: object
+      title: CapabilitiesData
+      properties:
+        allowedExtensions:
+          type: array
+          items:
+            type: string
+        allowedMimeTypes:
+          type: array
+          items:
+            type: string
+        baseURL:
+          type: string
+        blockedExtensions:
+          type: array
+          items:
+            type: string
+        blockedMimeTypes:
+          type: array
+          items:
+            type: string
+        credentialTTLSeconds:
+          type: integer
+          format: int64
+        customFields:
+          $ref: '#/components/schemas/CustomFieldsPolicyInfo'
+        formats:
+          type: array
+          items:
+            $ref: '#/components/schemas/FormatPolicyInfo'
+        maxFileSizeBytes:
+          type: integer
+          format: int64
+        minPartSizeBytes:
+          type: integer
+          format: int64
+        multipartPartSizeBytes:
+          type: integer
+          format: int64
+        multipartThresholdBytes:
+          type: integer
+          format: int64
+        provider:
+          type: string
+        securityWarnings:
+          type: array
+          items:
+            type: string
+      required:
+        - provider
+        - baseURL
+        - maxFileSizeBytes
+        - credentialTTLSeconds
+        - multipartThresholdBytes
+        - multipartPartSizeBytes
+        - minPartSizeBytes
+        - allowedMimeTypes
+        - blockedMimeTypes
+        - allowedExtensions
+        - blockedExtensions
+        - securityWarnings
+        - formats
+        - customFields
+    CapabilitiesEnvelope:
+      type: object
+      title: CapabilitiesEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/CapabilitiesData'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    CompleteUploadItemInput:
+      type: object
+      title: CompleteUploadItemInput
+      properties:
+        alt:
+          type: string
+        caption:
+          type: string
+        customFields:
+          type: object
+        displayName:
+          type: string
+        focalPoint:
+          $ref: '#/components/schemas/FocalPoint'
+        folderId:
+          type: string
+        itemId:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompletedPartInput'
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - itemId
+    CompleteUploadsRequest:
+      type: object
+      title: CompleteUploadsRequest
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompleteUploadItemInput'
+    CompletedPartInput:
+      type: object
+      title: CompletedPartInput
+      properties:
+        etag:
+          type: string
+        partNumber:
+          type: integer
+          format: int32
+      required:
+        - partNumber
+        - etag
+    CreateFolderRequest:
+      type: object
+      title: CreateFolderRequest
+      properties:
+        name:
+          type: string
+        parentId:
+          type: string
+      required:
+        - name
+    CreateSignedURLRequest:
+      type: object
+      title: CreateSignedURLRequest
+      properties:
+        ttlSeconds:
+          type: integer
+          format: int64
+    CreateTrashPurgeRequest:
+      type: object
+      title: CreateTrashPurgeRequest
+      properties:
+        assetIds:
+          type: array
+          items:
+            type: string
+        deletedBefore:
+          type: string
+        folderIds:
+          type: array
+          items:
+            type: string
+        scope:
+          type: string
+      required:
+        - scope
+    CreateUploadItemInput:
+      type: object
+      title: CreateUploadItemInput
+      properties:
+        alt:
+          type: string
+        caption:
+          type: string
+        checksumSha256:
+          type: string
+        clientId:
+          type: string
+        customFields:
+          type: object
+        displayName:
+          type: string
+        fileName:
+          type: string
+        focalPoint:
+          $ref: '#/components/schemas/FocalPoint'
+        folderId:
+          type: string
+        mimeType:
+          type: string
+        multipart:
+          type: boolean
+        sizeBytes:
+          type: integer
+          format: int64
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          type: string
+      required:
+        - fileName
+        - mimeType
+        - sizeBytes
+    CreateUploadsRequest:
+      type: object
+      title: CreateUploadsRequest
+      properties:
+        context:
+          $ref: '#/components/schemas/UploadContext'
+        customFields:
+          type: object
+        folderId:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateUploadItemInput'
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          type: string
+      required:
+        - items
+    CustomFieldDefinition:
+      type: object
+      title: CustomFieldDefinition
+      properties:
+        label:
+          type: string
+        maxLength:
+          type: integer
+          format: int32
+        name:
+          type: string
+        required:
+          type: boolean
+        type:
+          type: string
+        values:
+          type: array
+          items:
+            type: string
+      required:
+        - name
+        - label
+        - type
+    CustomFieldsPolicyInfo:
+      type: object
+      title: CustomFieldsPolicyInfo
+      properties:
+        definitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomFieldDefinition'
+        strict:
+          type: boolean
+      required:
+        - strict
+        - definitions
+    DeleteAssetRequest:
+      type: object
+      title: DeleteAssetRequest
+    DeleteFolderRequest:
+      type: object
+      title: DeleteFolderRequest
+    FocalPoint:
+      type: object
+      title: FocalPoint
+      properties:
+        x:
+          type: number
+          format: double
+          example: 0.5
+        "y":
+          type: number
+          format: double
+          example: 0.5
+      required:
+        - x
+        - "y"
+    FolderEnvelope:
+      type: object
+      title: FolderEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/MediaFolder'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    FolderIDRequest:
+      type: object
+      title: FolderIDRequest
+    FolderListData:
+      type: object
+      title: FolderListData
+      properties:
+        hasMore:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaFolder'
+        nextCursor:
+          type: string
+      required:
+        - items
+        - hasMore
+    FolderListEnvelope:
+      type: object
+      title: FolderListEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/FolderListData'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    FolderListRequest:
+      type: object
+      title: FolderListRequest
+      properties:
+        cursor:
+          type: string
+        limit:
+          type: integer
+          format: int32
+        parentId:
+          type: string
+        query:
+          type: string
+        rootOnly:
+          type: boolean
+    FolderTreeEnvelope:
+      type: object
+      title: FolderTreeEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FolderTreeNode'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    FolderTreeNode:
+      type: object
+      title: FolderTreeNode
+      properties:
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/FolderTreeNode'
+        createdAt:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        owner:
+          type: string
+        parentId:
+          type: string
+        path:
+          type: string
+        updatedAt:
+          type: string
+        version:
+          type: integer
+          format: int64
+      required:
+        - id
+        - name
+        - path
+        - version
+        - createdAt
+        - updatedAt
+        - children
+    FormatPolicyInfo:
+      type: object
+      title: FormatPolicyInfo
+      properties:
+        fit:
+          type: string
+        height:
+          type: integer
+          format: int32
+        name:
+          type: string
+        output:
+          type: string
+        quality:
+          type: integer
+          format: int32
+        width:
+          type: integer
+          format: int32
+      required:
+        - name
+        - width
+        - height
+        - fit
+        - quality
+        - output
+    HealthEnvelope:
+      type: object
+      title: HealthEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/HealthResponse'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    HealthResponse:
+      type: object
+      title: HealthResponse
+      properties:
+        service:
+          type: string
+          example: media-api
+        status:
+          type: string
+          example: ok
+      required:
+        - status
+        - service
+    ItemError:
+      type: object
+      title: ItemError
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+      required:
+        - code
+        - message
+        - retryable
+    MediaAsset:
+      type: object
+      title: MediaAsset
+      properties:
+        alt:
+          type: string
+        byteSize:
+          type: integer
+          format: int64
+        caption:
+          type: string
+        checksumSha256:
+          type: string
+        createdAt:
+          type: string
+        customFields:
+          type: object
+        deletedAt:
+          type: string
+        displayName:
+          type: string
+        durationMs:
+          type: integer
+          format: int64
+        etag:
+          type: string
+        ext:
+          type: string
+        focalPoint:
+          $ref: '#/components/schemas/FocalPoint'
+        folderId:
+          type: string
+        formats:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/MediaFormat'
+        height:
+          type: integer
+          format: int32
+        id:
+          type: string
+        mediaType:
+          type: string
+        mimeType:
+          type: string
+        originalFilename:
+          type: string
+        owner:
+          type: string
+        provider:
+          type: string
+        status:
+          type: string
+        storageKey:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        updatedAt:
+          type: string
+        url:
+          type: string
+        version:
+          type: integer
+          format: int64
+        visibility:
+          type: string
+        width:
+          type: integer
+          format: int32
+      required:
+        - id
+        - provider
+        - visibility
+        - storageKey
+        - originalFilename
+        - displayName
+        - mediaType
+        - mimeType
+        - ext
+        - byteSize
+        - focalPoint
+        - tags
+        - customFields
+        - url
+        - status
+        - version
+        - formats
+        - createdAt
+        - updatedAt
+    MediaAssetEnvelope:
+      type: object
+      title: MediaAssetEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/MediaAsset'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    MediaFolder:
+      type: object
+      title: MediaFolder
+      properties:
+        createdAt:
+          type: string
+        deletedAt:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        owner:
+          type: string
+        parentId:
+          type: string
+        path:
+          type: string
+        updatedAt:
+          type: string
+        version:
+          type: integer
+          format: int64
+      required:
+        - id
+        - name
+        - path
+        - version
+        - createdAt
+        - updatedAt
+    MediaFormat:
+      type: object
+      title: MediaFormat
+      properties:
+        byteSize:
+          type: integer
+          format: int64
+        errorMessage:
+          type: string
+        ext:
+          type: string
+        height:
+          type: integer
+          format: int32
+        id:
+          type: string
+        mimeType:
+          type: string
+        name:
+          type: string
+          example: thumbnail
+        status:
+          type: string
+          example: READY
+        url:
+          type: string
+        width:
+          type: integer
+          format: int32
+      required:
+        - id
+        - name
+        - status
+    MediaOperation:
+      type: object
+      title: MediaOperation
+      properties:
+        createdAt:
+          type: string
+        errorCode:
+          type: string
+        errorMessage:
+          type: string
+        kind:
+          type: string
+        operationId:
+          type: string
+        payload:
+          type: object
+        result:
+          type: object
+        status:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - operationId
+        - kind
+        - status
+        - createdAt
+        - updatedAt
+    MediaSignedURL:
+      type: object
+      title: MediaSignedURL
+      properties:
+        expiresAt:
+          type: string
+        url:
+          type: string
+      required:
+        - url
+        - expiresAt
+    MediaSignedURLEnvelope:
+      type: object
+      title: MediaSignedURLEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/MediaSignedURL'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    OperationEnvelope:
+      type: object
+      title: OperationEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/MediaOperation'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    OperationIDRequest:
+      type: object
+      title: OperationIDRequest
+    PurgeAssetRequest:
+      type: object
+      title: PurgeAssetRequest
+    PurgeFolderRequest:
+      type: object
+      title: PurgeFolderRequest
+    RestoreAssetRequest:
+      type: object
+      title: RestoreAssetRequest
+      properties:
+        targetFolderId:
+          type: string
+    RestoreFolderRequest:
+      type: object
+      title: RestoreFolderRequest
+      properties:
+        targetParentId:
+          type: string
+    SignUploadPartsData:
+      type: object
+      title: SignUploadPartsData
+      properties:
+        expiresAt:
+          type: string
+        itemId:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/UploadPartTransfer'
+        uploadId:
+          type: string
+      required:
+        - uploadId
+        - itemId
+        - expiresAt
+        - parts
+    SignUploadPartsEnvelope:
+      type: object
+      title: SignUploadPartsEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/SignUploadPartsData'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    SignUploadPartsRequest:
+      type: object
+      title: SignUploadPartsRequest
+      properties:
+        itemId:
+          type: string
+        partNumbers:
+          type: array
+          items:
+            type: integer
+            format: int32
+      required:
+        - itemId
+        - partNumbers
+    UpdateAssetRequest:
+      type: object
+      title: UpdateAssetRequest
+      properties:
+        alt:
+          type: string
+        caption:
+          type: string
+        customFields:
+          type: object
+        displayName:
+          type: string
+        focalPoint:
+          $ref: '#/components/schemas/FocalPoint'
+        folderId:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+    UpdateFolderRequest:
+      type: object
+      title: UpdateFolderRequest
+      properties:
+        name:
+          type: string
+        parentId:
+          type: string
+    UploadContext:
+      type: object
+      title: UploadContext
+      properties:
+        actor:
+          type: string
+        businessId:
+          type: string
+        businessType:
+          type: string
+        owner:
+          type: string
+        tenantId:
+          type: string
+        workspaceId:
+          type: string
+    UploadIDRequest:
+      type: object
+      title: UploadIDRequest
+    UploadOrder:
+      type: object
+      title: UploadOrder
+      properties:
+        baseURL:
+          type: string
+        createdAt:
+          type: string
+        expiresAt:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UploadOrderItem'
+        provider:
+          type: string
+        status:
+          type: string
+        summary:
+          $ref: '#/components/schemas/UploadSummary'
+        updatedAt:
+          type: string
+        uploadId:
+          type: string
+      required:
+        - uploadId
+        - status
+        - provider
+        - baseURL
+        - expiresAt
+        - summary
+        - items
+        - createdAt
+        - updatedAt
+    UploadOrderEnvelope:
+      type: object
+      title: UploadOrderEnvelope
+      properties:
+        code:
+          type: string
+          example: OK
+        data:
+          $ref: '#/components/schemas/UploadOrder'
+        message:
+          type: string
+          example: success
+        traceId:
+          type: string
+      required:
+        - code
+        - message
+        - data
+        - traceId
+    UploadOrderItem:
+      type: object
+      title: UploadOrderItem
+      properties:
+        asset:
+          $ref: '#/components/schemas/MediaAsset'
+        assetId:
+          type: string
+        clientId:
+          type: string
+        error:
+          $ref: '#/components/schemas/ItemError'
+        expiresAt:
+          type: string
+        itemId:
+          type: string
+        mimeType:
+          type: string
+        objectKey:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        status:
+          type: string
+        strategy:
+          type: string
+        upload:
+          $ref: '#/components/schemas/UploadTransfer'
+        visibility:
+          type: string
+      required:
+        - itemId
+        - status
+        - strategy
+        - visibility
+        - objectKey
+        - mimeType
+        - sizeBytes
+        - expiresAt
+    UploadPartTransfer:
+      type: object
+      title: UploadPartTransfer
+      properties:
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        method:
+          type: string
+        offsetBytes:
+          type: integer
+          format: int64
+        partNumber:
+          type: integer
+          format: int32
+        path:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        url:
+          type: string
+      required:
+        - partNumber
+        - offsetBytes
+        - sizeBytes
+        - method
+        - path
+        - url
+        - headers
+    UploadSummary:
+      type: object
+      title: UploadSummary
+      properties:
+        aborted:
+          type: integer
+          format: int32
+        completed:
+          type: integer
+          format: int32
+        expired:
+          type: integer
+          format: int32
+        failed:
+          type: integer
+          format: int32
+        pending:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+      required:
+        - total
+        - completed
+        - pending
+        - failed
+        - aborted
+        - expired
+    UploadTransfer:
+      type: object
+      title: UploadTransfer
+      properties:
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        method:
+          type: string
+        partCount:
+          type: integer
+          format: int32
+        partSizeBytes:
+          type: integer
+          format: int64
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/UploadPartTransfer'
+        path:
+          type: string
+        url:
+          type: string
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      description: API key authentication via x-api-key header
+      name: x-api-key
+      in: header
+    bearerAuth:
+      type: http
+      description: Enter JWT Bearer token
+      scheme: bearer
+      bearerFormat: JWT
+  requestBodies:
+    UploadIDRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UploadIDRequest'

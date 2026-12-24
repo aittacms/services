@@ -1,0 +1,148 @@
+{
+  "envelope": {
+    "success": {
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "const": "OK",
+          "required": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "const": "success",
+          "required": true
+        },
+        {
+          "name": "data",
+          "type": "generic",
+          "required": true
+        },
+        {
+          "name": "meta",
+          "type": "generic",
+          "required": false
+        },
+        {
+          "name": "traceId",
+          "type": "string",
+          "format": "uuid-v7",
+          "required": true
+        }
+      ]
+    },
+    "failure": {
+      "fields": [
+        {
+          "name": "code",
+          "type": "errorCode",
+          "required": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "data",
+          "type": "null",
+          "required": true
+        },
+        {
+          "name": "details",
+          "type": "array",
+          "items": "errorDetail",
+          "required": false
+        },
+        {
+          "name": "traceId",
+          "type": "string",
+          "format": "uuid-v7",
+          "required": true
+        }
+      ]
+    }
+  },
+  "errorDetail": {
+    "fields": [
+      {
+        "name": "type",
+        "type": "string",
+        "enum": [
+          "validation",
+          "conflict"
+        ],
+        "required": true
+      },
+      {
+        "name": "field",
+        "type": "string",
+        "format": "json-pointer",
+        "required": false
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "message",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "headers": [
+    {
+      "name": "Content-Type",
+      "value": "application/json; charset=utf-8",
+      "corsExposed": false
+    },
+    {
+      "name": "Content-Language",
+      "value": "zh-CN",
+      "corsExposed": false
+    },
+    {
+      "name": "X-Trace-ID",
+      "value": null,
+      "corsExposed": true
+    },
+    {
+      "name": "Location",
+      "value": null,
+      "corsExposed": true
+    },
+    {
+      "name": "ETag",
+      "value": null,
+      "corsExposed": true
+    },
+    {
+      "name": "Retry-After",
+      "value": null,
+      "corsExposed": true
+    },
+    {
+      "name": "Idempotency-Key",
+      "value": null,
+      "corsExposed": false
+    },
+    {
+      "name": "WWW-Authenticate",
+      "value": null,
+      "corsExposed": false
+    },
+    {
+      "name": "Allow",
+      "value": null,
+      "corsExposed": false
+    }
+  ],
+  "contentCategories": [
+    "json",
+    "no-content",
+    "stream"
+  ]
+}

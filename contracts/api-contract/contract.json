@@ -1,0 +1,341 @@
+{
+  "schemaVersion": "2",
+  "contractVersion": "0.4.0",
+  "protocol": "protocol.json",
+  "owners": [
+    "access",
+    "auth",
+    "common",
+    "domain"
+  ],
+  "errors": [
+    {
+      "code": "AUTH_FORBIDDEN",
+      "httpStatus": 403,
+      "defaultMessage": "无权执行此操作",
+      "retryable": false,
+      "owner": "auth",
+      "deprecated": false
+    },
+    {
+      "code": "AUTH_UNAUTHENTICATED",
+      "httpStatus": 401,
+      "defaultMessage": "未认证",
+      "retryable": false,
+      "owner": "auth",
+      "deprecated": false
+    },
+    {
+      "code": "CAPABILITY_NOT_IMPLEMENTED",
+      "httpStatus": 501,
+      "defaultMessage": "能力尚未实现",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "COMMON_IDEMPOTENCY_CONFLICT",
+      "httpStatus": 409,
+      "defaultMessage": "幂等请求与已有请求冲突",
+      "retryable": false,
+      "owner": "common",
+      "deprecated": false
+    },
+    {
+      "code": "COMMON_IDEMPOTENCY_IN_PROGRESS",
+      "httpStatus": 409,
+      "defaultMessage": "幂等请求正在处理中",
+      "retryable": true,
+      "owner": "common",
+      "deprecated": false
+    },
+    {
+      "code": "COMMON_INTERNAL_ERROR",
+      "httpStatus": 500,
+      "defaultMessage": "服务内部错误",
+      "retryable": true,
+      "owner": "common",
+      "deprecated": false
+    },
+    {
+      "code": "COMMON_INVALID_ARGUMENT",
+      "httpStatus": 400,
+      "defaultMessage": "请求参数无效",
+      "retryable": false,
+      "owner": "common",
+      "deprecated": false
+    },
+    {
+      "code": "COMMON_UPSTREAM_PROTOCOL_ERROR",
+      "httpStatus": 502,
+      "defaultMessage": "上游服务响应异常",
+      "retryable": true,
+      "owner": "common",
+      "deprecated": false
+    },
+    {
+      "code": "COMMON_VALIDATION_FAILED",
+      "httpStatus": 422,
+      "defaultMessage": "请求校验失败",
+      "retryable": false,
+      "owner": "common",
+      "deprecated": false
+    },
+    {
+      "code": "COMMON_VERSION_MISMATCH",
+      "httpStatus": 412,
+      "defaultMessage": "资源版本不匹配",
+      "retryable": false,
+      "owner": "common",
+      "deprecated": false
+    },
+    {
+      "code": "COS_UPLOAD_FAILED",
+      "httpStatus": 502,
+      "defaultMessage": "媒体文件上传失败",
+      "retryable": true,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "CONTEXT_HOOK_DENIED",
+      "httpStatus": 403,
+      "defaultMessage": "上下文策略拒绝请求",
+      "retryable": false,
+      "owner": "access",
+      "deprecated": false
+    },
+    {
+      "code": "CONTEXT_HOOK_UNAVAILABLE",
+      "httpStatus": 503,
+      "defaultMessage": "上下文服务不可用",
+      "retryable": true,
+      "owner": "access",
+      "deprecated": false
+    },
+    {
+      "code": "FOLDER_CYCLE",
+      "httpStatus": 409,
+      "defaultMessage": "目录移动会形成循环",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "FOLDER_NAME_CONFLICT",
+      "httpStatus": 409,
+      "defaultMessage": "同级目录名称冲突",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "FOLDER_NOT_EMPTY",
+      "httpStatus": 409,
+      "defaultMessage": "目录非空",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "FOLDER_NOT_FOUND",
+      "httpStatus": 404,
+      "defaultMessage": "目录不存在",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "INVALID_FILE",
+      "httpStatus": 400,
+      "defaultMessage": "上传文件无效",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "INVALID_MEDIA_ID",
+      "httpStatus": 400,
+      "defaultMessage": "媒体 ID 无效",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "INVALID_MULTIPART_FORM",
+      "httpStatus": 400,
+      "defaultMessage": "上传表单无效",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "INVALID_OWNER",
+      "httpStatus": 400,
+      "defaultMessage": "媒体归属无效",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "INVALID_PURPOSE",
+      "httpStatus": 400,
+      "defaultMessage": "媒体用途无效",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "INVALID_REQUEST",
+      "httpStatus": 400,
+      "defaultMessage": "请求无效",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "INVALID_UPLOAD_TICKET",
+      "httpStatus": 400,
+      "defaultMessage": "上传凭证无效",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "MEDIA_ASSET_QUERY_FAILED",
+      "httpStatus": 500,
+      "defaultMessage": "媒体记录查询失败",
+      "retryable": true,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "MEDIA_ASSET_SAVE_FAILED",
+      "httpStatus": 500,
+      "defaultMessage": "媒体记录保存失败",
+      "retryable": true,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "MEDIA_NOT_ACTIVE",
+      "httpStatus": 409,
+      "defaultMessage": "媒体记录不可用",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "MEDIA_NOT_FOUND",
+      "httpStatus": 404,
+      "defaultMessage": "媒体记录不存在",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "MEDIA_PREVIEW_COPY_FAILED",
+      "httpStatus": 502,
+      "defaultMessage": "媒体预览派生失败",
+      "retryable": true,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "MEDIA_SIGNED_URL_FAILED",
+      "httpStatus": 502,
+      "defaultMessage": "媒体访问地址签发失败",
+      "retryable": true,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "IDEMPOTENCY_KEY_REUSED",
+      "httpStatus": 409,
+      "defaultMessage": "幂等键已绑定不同请求",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "PURGE_SCOPE_CONFLICT",
+      "httpStatus": 409,
+      "defaultMessage": "永久清理范围存在活动任务",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "RESOURCE_PURGE_IN_PROGRESS",
+      "httpStatus": 409,
+      "defaultMessage": "资源正在永久清理",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "RESOURCE_PARTIALLY_PURGED",
+      "httpStatus": 409,
+      "defaultMessage": "资源已部分永久清理，无法恢复",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "ASSET_PURGED",
+      "httpStatus": 410,
+      "defaultMessage": "资产已永久清理",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "SERVICE_NOT_READY",
+      "httpStatus": 503,
+      "defaultMessage": "媒体服务尚未就绪",
+      "retryable": true,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "UPLOAD_NOT_FOUND",
+      "httpStatus": 404,
+      "defaultMessage": "上传会话不存在",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "UPLOAD_EXPIRED",
+      "httpStatus": 410,
+      "defaultMessage": "上传会话已过期",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "UPLOAD_OBJECT_NOT_READY",
+      "httpStatus": 409,
+      "defaultMessage": "待确认的存储对象尚未上传完成",
+      "retryable": true,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "UPLOAD_CONTENT_MISMATCH",
+      "httpStatus": 422,
+      "defaultMessage": "已上传对象与签发声明不一致",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    },
+    {
+      "code": "UPLOAD_STATE_CONFLICT",
+      "httpStatus": 409,
+      "defaultMessage": "上传会话当前状态不允许此操作",
+      "retryable": false,
+      "owner": "domain",
+      "deprecated": false
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+name: aittacms-services
+
+services:
+  media-migrate:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      MEDIA_POSTGRES_DSN: ${MEDIA_POSTGRES_DSN:?set MEDIA_POSTGRES_DSN in .env}
+    volumes:
+      - ../services/media-api/migrations:/migrations:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        psql "$${MEDIA_POSTGRES_DSN}" --set=ON_ERROR_STOP=1 \
+          --command="CREATE TABLE IF NOT EXISTS media_schema_migrations (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+        for migration in /migrations/*.up.sql; do
+          filename="$${migration##*/}"
+          applied="$$(psql "$${MEDIA_POSTGRES_DSN}" --tuples-only --no-align \
+            --command="SELECT 1 FROM media_schema_migrations WHERE filename='$${filename}'")"
+          if [ "$${applied}" != "1" ]; then
+            { cat "$${migration}"; printf "\nINSERT INTO media_schema_migrations(filename) VALUES ('%s');\n" "$${filename}"; } | \
+              psql "$${MEDIA_POSTGRES_DSN}" --set=ON_ERROR_STOP=1 --single-transaction
+          fi
+        done
+
+  media-api:
+    image: aittacms/media-api:standalone
+    build:
+      context: ..
+      dockerfile: services/media-api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      media-migrate:
+        condition: service_completed_successfully
+    environment:
+      GO_ENV_MODE: ${GO_ENV_MODE:-development}
+      MEDIA_HOST: 0.0.0.0
+      MEDIA_ACCESS_APIKEY: ${MEDIA_ACCESS_APIKEY:-}
+      MEDIA_ACCESS_APIKEYSHA256: ${MEDIA_ACCESS_APIKEYSHA256:-}
+      MEDIA_POSTGRES_DSN: ${MEDIA_POSTGRES_DSN:?set MEDIA_POSTGRES_DSN in .env}
+      MEDIA_ACCESS_CONTEXTHOOK_ENDPOINT: ${MEDIA_ACCESS_CONTEXTHOOK_ENDPOINT:-}
+      MEDIA_STORAGE_PROVIDER: ${MEDIA_STORAGE_PROVIDER:-local}
+      MEDIA_STORAGE_LOCAL_ROOT: ${MEDIA_STORAGE_LOCAL_ROOT:-./var/media}
+      MEDIA_STORAGE_LOCAL_PUBLICPATH: ${MEDIA_STORAGE_LOCAL_PUBLICPATH:-/media}
+      MEDIA_STORAGE_LOCAL_PUBLICBASEURL: ${MEDIA_STORAGE_LOCAL_PUBLICBASEURL:-}
+      MEDIA_STORAGE_LOCAL_UPLOADBASEURL: ${MEDIA_STORAGE_LOCAL_UPLOADBASEURL:-}
+      MEDIA_STORAGE_COS_BUCKET: ${MEDIA_STORAGE_COS_BUCKET:-}
+      MEDIA_STORAGE_COS_REGION: ${MEDIA_STORAGE_COS_REGION:-}
+      MEDIA_STORAGE_COS_ENDPOINT: ${MEDIA_STORAGE_COS_ENDPOINT:-}
+      MEDIA_STORAGE_COS_BASEURL: ${MEDIA_STORAGE_COS_BASEURL:-}
+      MEDIA_STORAGE_COS_SECRETID: ${MEDIA_STORAGE_COS_SECRETID:-}
+      MEDIA_STORAGE_COS_SECRETKEY: ${MEDIA_STORAGE_COS_SECRETKEY:-}
+      MEDIA_STORAGE_COS_SESSIONTOKEN: ${MEDIA_STORAGE_COS_SESSIONTOKEN:-}
+      MEDIA_STORAGE_OSS_BUCKET: ${MEDIA_STORAGE_OSS_BUCKET:-}
+      MEDIA_STORAGE_OSS_REGION: ${MEDIA_STORAGE_OSS_REGION:-}
+      MEDIA_STORAGE_OSS_ENDPOINT: ${MEDIA_STORAGE_OSS_ENDPOINT:-}
+      MEDIA_STORAGE_OSS_BASEURL: ${MEDIA_STORAGE_OSS_BASEURL:-}
+      MEDIA_STORAGE_OSS_ACCESSKEY: ${MEDIA_STORAGE_OSS_ACCESSKEY:-}
+      MEDIA_STORAGE_OSS_SECRETKEY: ${MEDIA_STORAGE_OSS_SECRETKEY:-}
+    volumes:
+      - ../services/media-api/etc/media-api.yaml:/etc/media-api/media-api.yaml:ro
+      - media-objects:/app/var/media
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/v1/media/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      media-api:
+        condition: service_healthy
+    ports:
+      - "${GATEWAY_HTTP_PORT:-8000}:8000"
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  media-objects:

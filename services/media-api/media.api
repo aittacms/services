@@ -1,0 +1,608 @@
+syntax = "v1"
+
+info (
+	title:       "media-api"
+	description: "CMS 媒体库微服务（go-zero）。采用控制面与数据面分离架构：Local/COS/OSS 统一走临时签发预签名 PUT（单文件/批量/分片）+ 类订单确认落库；Folder 为逻辑树；Trash 永久清理由 HTTP 异步 Operation 执行；同进程暴露 MCP Streamable HTTP。"
+	author:      "aittacms"
+	version:     "2.0"
+)
+
+type HealthResponse {
+	status  string `json:"status,example=ok"`
+	service string `json:"service,example=media-api"`
+}
+
+type HealthEnvelope {
+	code    string         `json:"code,example=OK"`
+	message string         `json:"message,example=success"`
+	data    HealthResponse `json:"data"`
+	traceId string         `json:"traceId"`
+}
+
+type FocalPoint {
+	x float64 `json:"x,example=0.5"`
+	y float64 `json:"y,example=0.5"`
+}
+
+type FormatPolicyInfo {
+	name    string `json:"name"`
+	width   int    `json:"width"`
+	height  int    `json:"height"`
+	fit     string `json:"fit"`
+	quality int    `json:"quality"`
+	output  string `json:"output"`
+}
+
+type CustomFieldDefinition {
+	name      string   `json:"name"`
+	label     string   `json:"label"`
+	fieldType string   `json:"type"`
+	required  bool     `json:"required"`
+	maxLength int      `json:"maxLength,optional"`
+	values    []string `json:"values,optional"`
+}
+
+type CustomFieldsPolicyInfo {
+	strict      bool                    `json:"strict"`
+	definitions []CustomFieldDefinition `json:"definitions"`
+}
+
+type CapabilitiesData {
+	provider                string                 `json:"provider"`
+	baseURL                 string                 `json:"baseURL"`
+	maxFileSizeBytes        int64                  `json:"maxFileSizeBytes"`
+	credentialTTLSeconds    int64                  `json:"credentialTTLSeconds"`
+	multipartThresholdBytes int64                  `json:"multipartThresholdBytes"`
+	multipartPartSizeBytes  int64                  `json:"multipartPartSizeBytes"`
+	minPartSizeBytes        int64                  `json:"minPartSizeBytes"`
+	allowedMimeTypes        []string               `json:"allowedMimeTypes"`
+	blockedMimeTypes        []string               `json:"blockedMimeTypes"`
+	allowedExtensions       []string               `json:"allowedExtensions"`
+	blockedExtensions       []string               `json:"blockedExtensions"`
+	securityWarnings        []string               `json:"securityWarnings"`
+	formats                 []FormatPolicyInfo     `json:"formats"`
+	customFields            CustomFieldsPolicyInfo `json:"customFields"`
+}
+
+type CapabilitiesEnvelope {
+	code    string           `json:"code,example=OK"`
+	message string           `json:"message,example=success"`
+	data    CapabilitiesData `json:"data"`
+	traceId string           `json:"traceId"`
+}
+
+type UploadContext {
+	owner        string `json:"owner,optional"`
+	workspaceId  string `json:"workspaceId,optional"`
+	tenantId     string `json:"tenantId,optional"`
+	actor        string `json:"actor,optional"`
+	businessType string `json:"businessType,optional"`
+	businessId   string `json:"businessId,optional"`
+}
+
+type CreateUploadItemInput {
+	clientId       string                 `json:"clientId,optional"`
+	fileName       string                 `json:"fileName"`
+	mimeType       string                 `json:"mimeType"`
+	sizeBytes      int64                  `json:"sizeBytes"`
+	checksumSha256 string                 `json:"checksumSha256,optional"`
+	visibility     string                 `json:"visibility,optional"`
+	folderId       string                 `json:"folderId,optional"`
+	displayName    string                 `json:"displayName,optional"`
+	alt            string                 `json:"alt,optional"`
+	caption        string                 `json:"caption,optional"`
+	focalPoint     FocalPoint             `json:"focalPoint,optional"`
+	tags           []string               `json:"tags,optional"`
+	customFields   map[string]interface{} `json:"customFields,optional"`
+	multipart      bool                   `json:"multipart,optional"`
+}
+
+type CreateUploadsRequest {
+	idempotencyKey string                  `header:"Idempotency-Key,optional"`
+	folderId       string                  `json:"folderId,optional"`
+	visibility     string                  `json:"visibility,optional"`
+	tags           []string                `json:"tags,optional"`
+	customFields   map[string]interface{}  `json:"customFields,optional"`
+	context        UploadContext           `json:"context,optional"`
+	items          []CreateUploadItemInput `json:"items"`
+}
+
+type SignUploadPartsRequest {
+	uploadId    string `path:"uploadId"`
+	itemId      string `json:"itemId"`
+	partNumbers []int  `json:"partNumbers"`
+}
+
+type UploadPartTransfer {
+	partNumber  int               `json:"partNumber"`
+	offsetBytes int64             `json:"offsetBytes"`
+	sizeBytes   int64             `json:"sizeBytes"`
+	method      string            `json:"method"`
+	path        string            `json:"path"`
+	url         string            `json:"url"`
+	headers     map[string]string `json:"headers"`
+}
+
+type SignUploadPartsData {
+	uploadId  string               `json:"uploadId"`
+	itemId    string               `json:"itemId"`
+	expiresAt string               `json:"expiresAt"`
+	parts     []UploadPartTransfer `json:"parts"`
+}
+
+type SignUploadPartsEnvelope {
+	code    string              `json:"code,example=OK"`
+	message string              `json:"message,example=success"`
+	data    SignUploadPartsData `json:"data"`
+	traceId string              `json:"traceId"`
+}
+
+type CompletedPartInput {
+	partNumber int    `json:"partNumber"`
+	etag       string `json:"etag"`
+}
+
+type CompleteUploadItemInput {
+	itemId       string                 `json:"itemId"`
+	parts        []CompletedPartInput   `json:"parts,optional"`
+	folderId     string                 `json:"folderId,optional"`
+	displayName  string                 `json:"displayName,optional"`
+	alt          string                 `json:"alt,optional"`
+	caption      string                 `json:"caption,optional"`
+	focalPoint   FocalPoint             `json:"focalPoint,optional"`
+	tags         []string               `json:"tags,optional"`
+	customFields map[string]interface{} `json:"customFields,optional"`
+}
+
+type CompleteUploadsRequest {
+	uploadId string                    `path:"uploadId"`
+	items    []CompleteUploadItemInput `json:"items,optional"`
+}
+
+type UploadIDRequest {
+	uploadId string `path:"uploadId"`
+}
+
+type UploadSummary {
+	total     int `json:"total"`
+	completed int `json:"completed"`
+	pending   int `json:"pending"`
+	failed    int `json:"failed"`
+	aborted   int `json:"aborted"`
+	expired   int `json:"expired"`
+}
+
+type ItemError {
+	code      string `json:"code"`
+	message   string `json:"message"`
+	retryable bool   `json:"retryable"`
+}
+
+type UploadTransfer {
+	method        string               `json:"method,optional"`
+	path          string               `json:"path,optional"`
+	url           string               `json:"url,optional"`
+	headers       map[string]string    `json:"headers,optional"`
+	partSizeBytes int64                `json:"partSizeBytes,optional"`
+	partCount     int                  `json:"partCount,optional"`
+	parts         []UploadPartTransfer `json:"parts,optional"`
+}
+
+type MediaFormat {
+	id           string `json:"id"`
+	name         string `json:"name,example=thumbnail"`
+	status       string `json:"status,example=READY"`
+	mimeType     string `json:"mimeType,optional"`
+	ext          string `json:"ext,optional"`
+	byteSize     int64  `json:"byteSize,optional"`
+	width        int    `json:"width,optional"`
+	height       int    `json:"height,optional"`
+	url          string `json:"url,optional"`
+	errorMessage string `json:"errorMessage,optional"`
+}
+
+type MediaAsset {
+	id               string                 `json:"id"`
+	owner            string                 `json:"owner,optional"`
+	folderId         string                 `json:"folderId,optional"`
+	provider         string                 `json:"provider"`
+	visibility       string                 `json:"visibility"`
+	storageKey       string                 `json:"storageKey"`
+	originalFilename string                 `json:"originalFilename"`
+	displayName      string                 `json:"displayName"`
+	alt              string                 `json:"alt,optional"`
+	caption          string                 `json:"caption,optional"`
+	mediaType        string                 `json:"mediaType"`
+	mimeType         string                 `json:"mimeType"`
+	ext              string                 `json:"ext"`
+	byteSize         int64                  `json:"byteSize"`
+	etag             string                 `json:"etag,optional"`
+	checksumSha256   string                 `json:"checksumSha256,optional"`
+	width            int                    `json:"width,optional"`
+	height           int                    `json:"height,optional"`
+	durationMs       int64                  `json:"durationMs,optional"`
+	focalPoint       FocalPoint             `json:"focalPoint"`
+	tags             []string               `json:"tags"`
+	customFields     map[string]interface{} `json:"customFields"`
+	url              string                 `json:"url"`
+	status           string                 `json:"status"`
+	version          int64                  `json:"version"`
+	formats          map[string]MediaFormat `json:"formats"`
+	createdAt        string                 `json:"createdAt"`
+	updatedAt        string                 `json:"updatedAt"`
+	deletedAt        string                 `json:"deletedAt,optional"`
+}
+
+type UploadOrderItem {
+	itemId     string         `json:"itemId"`
+	clientId   string         `json:"clientId,optional"`
+	status     string         `json:"status"`
+	strategy   string         `json:"strategy"`
+	visibility string         `json:"visibility"`
+	objectKey  string         `json:"objectKey"`
+	mimeType   string         `json:"mimeType"`
+	sizeBytes  int64          `json:"sizeBytes"`
+	expiresAt  string         `json:"expiresAt"`
+	upload     UploadTransfer `json:"upload,optional"`
+	assetId    string         `json:"assetId,optional"`
+	asset      MediaAsset     `json:"asset,optional"`
+	error      ItemError      `json:"error,optional"`
+}
+
+type UploadOrder {
+	uploadId  string            `json:"uploadId"`
+	status    string            `json:"status"`
+	provider  string            `json:"provider"`
+	baseURL   string            `json:"baseURL"`
+	expiresAt string            `json:"expiresAt"`
+	summary   UploadSummary     `json:"summary"`
+	items     []UploadOrderItem `json:"items"`
+	createdAt string            `json:"createdAt"`
+	updatedAt string            `json:"updatedAt"`
+}
+
+type UploadOrderEnvelope {
+	code    string      `json:"code,example=OK"`
+	message string      `json:"message,example=success"`
+	data    UploadOrder `json:"data"`
+	traceId string      `json:"traceId"`
+}
+
+type AssetIDRequest {
+	assetId string `path:"assetId"`
+}
+
+type MediaAssetEnvelope {
+	code    string     `json:"code,example=OK"`
+	message string     `json:"message,example=success"`
+	data    MediaAsset `json:"data"`
+	traceId string     `json:"traceId"`
+}
+
+type AssetListRequest {
+	folderId       string `form:"folderId,optional"`
+	rootOnly       bool   `form:"rootOnly,optional"`
+	mediaType      string `form:"mediaType,optional"`
+	mimeType       string `form:"mimeType,optional"`
+	tag            string `form:"tag,optional"`
+	visibility     string `form:"visibility,optional"`
+	checksumSha256 string `form:"checksumSha256,optional"`
+	query          string `form:"query,optional"`
+	customFilter   string `form:"customFilter,optional"`
+	sortBy         string `form:"sortBy,optional"`
+	sortOrder      string `form:"sortOrder,optional"`
+	cursor         string `form:"cursor,optional"`
+	limit          int    `form:"limit,optional"`
+}
+
+type AssetListData {
+	items      []MediaAsset `json:"items"`
+	nextCursor string       `json:"nextCursor,optional"`
+	hasMore    bool         `json:"hasMore"`
+}
+
+type AssetListEnvelope {
+	code    string        `json:"code,example=OK"`
+	message string        `json:"message,example=success"`
+	data    AssetListData `json:"data"`
+	traceId string        `json:"traceId"`
+}
+
+type UpdateAssetRequest {
+	assetId      string                 `path:"assetId"`
+	ifMatch      string                 `header:"If-Match,optional"`
+	displayName  string                 `json:"displayName,optional"`
+	alt          string                 `json:"alt,optional"`
+	caption      string                 `json:"caption,optional"`
+	folderId     string                 `json:"folderId,optional"`
+	focalPoint   FocalPoint             `json:"focalPoint,optional"`
+	tags         []string               `json:"tags,optional"`
+	customFields map[string]interface{} `json:"customFields,optional"`
+}
+
+type DeleteAssetRequest {
+	assetId string `path:"assetId"`
+	ifMatch string `header:"If-Match,optional"`
+}
+
+type CreateSignedURLRequest {
+	assetId    string `path:"assetId"`
+	ttlSeconds int64  `json:"ttlSeconds,optional"`
+}
+
+type MediaSignedURL {
+	url       string `json:"url"`
+	expiresAt string `json:"expiresAt"`
+}
+
+type MediaSignedURLEnvelope {
+	code    string         `json:"code,example=OK"`
+	message string         `json:"message,example=success"`
+	data    MediaSignedURL `json:"data"`
+	traceId string         `json:"traceId"`
+}
+
+type MediaFolder {
+	id        string `json:"id"`
+	owner     string `json:"owner,optional"`
+	parentId  string `json:"parentId,optional"`
+	name      string `json:"name"`
+	path      string `json:"path"`
+	version   int64  `json:"version"`
+	createdAt string `json:"createdAt"`
+	updatedAt string `json:"updatedAt"`
+	deletedAt string `json:"deletedAt,optional"`
+}
+
+type FolderEnvelope {
+	code    string      `json:"code,example=OK"`
+	message string      `json:"message,example=success"`
+	data    MediaFolder `json:"data"`
+	traceId string      `json:"traceId"`
+}
+
+type FolderTreeNode {
+	id        string           `json:"id"`
+	owner     string           `json:"owner,optional"`
+	parentId  string           `json:"parentId,optional"`
+	name      string           `json:"name"`
+	path      string           `json:"path"`
+	version   int64            `json:"version"`
+	createdAt string           `json:"createdAt"`
+	updatedAt string           `json:"updatedAt"`
+	children  []FolderTreeNode `json:"children"`
+}
+
+type FolderTreeEnvelope {
+	code    string           `json:"code,example=OK"`
+	message string           `json:"message,example=success"`
+	data    []FolderTreeNode `json:"data"`
+	traceId string           `json:"traceId"`
+}
+
+type CreateFolderRequest {
+	name     string `json:"name"`
+	parentId string `json:"parentId,optional"`
+}
+
+type FolderIDRequest {
+	folderId string `path:"folderId"`
+}
+
+type FolderListRequest {
+	parentId string `form:"parentId,optional"`
+	rootOnly bool   `form:"rootOnly,optional"`
+	query    string `form:"query,optional"`
+	cursor   string `form:"cursor,optional"`
+	limit    int    `form:"limit,optional"`
+}
+
+type FolderListData {
+	items      []MediaFolder `json:"items"`
+	nextCursor string        `json:"nextCursor,optional"`
+	hasMore    bool          `json:"hasMore"`
+}
+
+type FolderListEnvelope {
+	code    string         `json:"code,example=OK"`
+	message string         `json:"message,example=success"`
+	data    FolderListData `json:"data"`
+	traceId string         `json:"traceId"`
+}
+
+type UpdateFolderRequest {
+	folderId string `path:"folderId"`
+	ifMatch  string `header:"If-Match,optional"`
+	name     string `json:"name,optional"`
+	parentId string `json:"parentId,optional"`
+}
+
+type DeleteFolderRequest {
+	folderId string `path:"folderId"`
+	ifMatch  string `header:"If-Match,optional"`
+}
+
+type RestoreAssetRequest {
+	assetId        string `path:"assetId"`
+	targetFolderId string `json:"targetFolderId,optional"`
+}
+
+type RestoreFolderRequest {
+	folderId       string `path:"folderId"`
+	targetParentId string `json:"targetParentId,optional"`
+}
+
+type PurgeAssetRequest {
+	assetId        string `path:"assetId"`
+	idempotencyKey string `header:"Idempotency-Key,optional"`
+}
+
+type PurgeFolderRequest {
+	folderId       string `path:"folderId"`
+	idempotencyKey string `header:"Idempotency-Key,optional"`
+}
+
+type CreateTrashPurgeRequest {
+	idempotencyKey string   `header:"Idempotency-Key,optional"`
+	scope          string   `json:"scope"`
+	assetIds       []string `json:"assetIds,optional"`
+	folderIds      []string `json:"folderIds,optional"`
+	deletedBefore  string   `json:"deletedBefore,optional"`
+}
+
+type OperationIDRequest {
+	operationId string `path:"operationId"`
+}
+
+type MediaOperation {
+	operationId  string                 `json:"operationId"`
+	kind         string                 `json:"kind"`
+	status       string                 `json:"status"`
+	payload      map[string]interface{} `json:"payload,optional"`
+	result       map[string]interface{} `json:"result,optional"`
+	errorCode    string                 `json:"errorCode,optional"`
+	errorMessage string                 `json:"errorMessage,optional"`
+	createdAt    string                 `json:"createdAt"`
+	updatedAt    string                 `json:"updatedAt"`
+}
+
+type OperationEnvelope {
+	code    string         `json:"code,example=OK"`
+	message string         `json:"message,example=success"`
+	data    MediaOperation `json:"data"`
+	traceId string         `json:"traceId"`
+}
+
+service media-api {
+	@doc "返回服务健康状态。"
+	@handler Health
+	get /v1/media/healthz returns (HealthEnvelope)
+
+	@doc "返回受控就绪状态；需要实例 X-Media-Key。"
+	@handler Ready
+	get /v1/media/readyz returns (HealthEnvelope)
+
+	@doc "运行时 OpenAPI 文档。"
+	@handler OpenAPI
+	get /v1/media/openapi.json
+
+	@doc "Swagger UI。"
+	@handler Swagger
+	get /v1/media/swagger/
+
+	@doc "受控 Prometheus 指标入口；需要实例 X-Media-Key。"
+	@handler Metrics
+	get /v1/media/metrics
+
+	@doc "查询媒体库当前存储 Provider、大小/分片限制、安全黑白名单与风险提示、Format 与 CustomFields 能力。"
+	@handler GetCapabilities
+	get /v1/media/capabilities returns (CapabilitiesEnvelope)
+
+	@doc "同进程 MCP Streamable HTTP JSON-RPC 入口。"
+	@handler MCP
+	post /v1/media/mcp
+
+	@doc "创建上传单并签发临时直传卡券（单文件/批量/大文件分片合一）。"
+	@handler CreateUploads
+	post /v1/media/uploads (CreateUploadsRequest) returns (UploadOrderEnvelope)
+
+	@doc "为指定上传单下某分片子项补签分片 PUT 卡券（请求体必须指定 itemId）。"
+	@handler SignUploadParts
+	post /v1/media/uploads/:uploadId/parts (SignUploadPartsRequest) returns (SignUploadPartsEnvelope)
+
+	@doc "确认直传完成并落库（支持整单确认或子项渐进确认，部分成功统一返回 200 OK 订单快照）。"
+	@handler CompleteUploads
+	post /v1/media/uploads/:uploadId/complete (CompleteUploadsRequest) returns (UploadOrderEnvelope)
+
+	@doc "查询上传单与各子项最新状态。"
+	@handler GetUpload
+	get /v1/media/uploads/:uploadId (UploadIDRequest) returns (UploadOrderEnvelope)
+
+	@doc "取消上传单；仅清理未完成子项，已落库资产保持不变。"
+	@handler AbortUpload
+	delete /v1/media/uploads/:uploadId (UploadIDRequest) returns (UploadOrderEnvelope)
+
+	@doc "分页筛选资产列表；支持 folderId/tag/checksumSha256/customFilter 查询。"
+	@handler ListAssets
+	get /v1/media/assets (AssetListRequest) returns (AssetListEnvelope)
+
+	@doc "资产详情。"
+	@handler GetAsset
+	get /v1/media/assets/:assetId (AssetIDRequest) returns (MediaAssetEnvelope)
+
+	@doc "更新资产元数据、目录归属、Tags、CustomFields 或焦点坐标（If-Match 乐观锁）。"
+	@handler UpdateAsset
+	patch /v1/media/assets/:assetId (UpdateAssetRequest) returns (MediaAssetEnvelope)
+
+	@doc "软删除资产至回收站（If-Match 乐观锁）。"
+	@handler DeleteAsset
+	delete /v1/media/assets/:assetId (DeleteAssetRequest)
+
+	@doc "签发资产临时访问 URL（私有资产必填签名访问）。"
+	@handler CreateSignedURL
+	post /v1/media/assets/:assetId/signed-url (CreateSignedURLRequest) returns (MediaSignedURLEnvelope)
+
+	@doc "分页查询逻辑目录。"
+	@handler ListFolders
+	get /v1/media/folders (FolderListRequest) returns (FolderListEnvelope)
+
+	@doc "创建逻辑目录。"
+	@handler CreateFolder
+	post /v1/media/folders (CreateFolderRequest) returns (FolderEnvelope)
+
+	@doc "查询完整逻辑目录树。"
+	@handler GetFolderTree
+	get /v1/media/folders/tree returns (FolderTreeEnvelope)
+
+	@doc "目录详情。"
+	@handler GetFolder
+	get /v1/media/folders/:folderId (FolderIDRequest) returns (FolderEnvelope)
+
+	@doc "目录重命名或移动（不改写资产对象 Key 与 URL）。"
+	@handler UpdateFolder
+	patch /v1/media/folders/:folderId (UpdateFolderRequest) returns (FolderEnvelope)
+
+	@doc "软删除空目录；非空目录返回 409 FOLDER_NOT_EMPTY。"
+	@handler DeleteFolder
+	delete /v1/media/folders/:folderId (DeleteFolderRequest)
+
+	@doc "回收站资产列表。"
+	@handler ListTrashAssets
+	get /v1/media/trash/assets (AssetListRequest) returns (AssetListEnvelope)
+
+	@doc "回收站资产详情。"
+	@handler GetTrashAsset
+	get /v1/media/trash/assets/:assetId (AssetIDRequest) returns (MediaAssetEnvelope)
+
+	@doc "从回收站恢复资产。"
+	@handler RestoreTrashAsset
+	post /v1/media/trash/assets/:assetId/restorations (RestoreAssetRequest) returns (MediaAssetEnvelope)
+
+	@doc "永久清理单个回收站资产（异步 Operation）。"
+	@handler PurgeTrashAsset
+	delete /v1/media/trash/assets/:assetId (PurgeAssetRequest) returns (OperationEnvelope)
+
+	@doc "回收站目录列表。"
+	@handler ListTrashFolders
+	get /v1/media/trash/folders (FolderListRequest) returns (FolderListEnvelope)
+
+	@doc "回收站目录详情。"
+	@handler GetTrashFolder
+	get /v1/media/trash/folders/:folderId (FolderIDRequest) returns (FolderEnvelope)
+
+	@doc "从回收站恢复目录。"
+	@handler RestoreTrashFolder
+	post /v1/media/trash/folders/:folderId/restorations (RestoreFolderRequest) returns (FolderEnvelope)
+
+	@doc "永久清理回收站目录树（异步 Operation）。"
+	@handler PurgeTrashFolder
+	delete /v1/media/trash/folders/:folderId (PurgeFolderRequest) returns (OperationEnvelope)
+
+	@doc "批量永久清理回收站资产（SELECTED / DELETED_BEFORE / ALL）。"
+	@handler CreateTrashPurge
+	post /v1/media/trash-purges (CreateTrashPurgeRequest) returns (OperationEnvelope)
+
+	@doc "查询异步清理 Operation 进度与结果。"
+	@handler GetOperation
+	get /v1/media/operations/:operationId (OperationIDRequest) returns (OperationEnvelope)
+}

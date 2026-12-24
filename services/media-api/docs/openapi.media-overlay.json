@@ -1,0 +1,147 @@
+{
+  "servers": [{"url": "/"}],
+  "security": [{"mediaKey": [], "projectUserBearer": []}, {"mediaKey": []}],
+  "paths": {
+    "/v1/media/healthz": {
+      "get": {"security": []}
+    },
+    "/v1/media/readyz": {
+      "get": {"responses": {"503": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/openapi.json": {
+      "get": {"security": []}
+    },
+    "/v1/media/swagger/": {
+      "get": {"security": []}
+    },
+    "/v1/media/mcp": {
+      "post": {
+        "description": "MCP Streamable HTTP endpoint. Swagger supports basic JSON-RPC debugging from the same origin.",
+        "parameters": [
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": true,
+            "schema": {"type": "string", "default": "application/json, text/event-stream"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/JSONRPCRequest"},
+              "examples": {
+                "initialize": {
+                  "summary": "Initialize an MCP client",
+                  "value": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {
+                      "protocolVersion": "2025-11-25",
+                      "capabilities": {},
+                      "clientInfo": {"name": "swagger-debug", "version": "1.0.0"}
+                    }
+                  }
+                },
+                "toolsList": {
+                  "summary": "List tools",
+                  "value": {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"description": "Invalid cross-origin request"}
+        }
+      }
+    },
+    "/v1/media/uploads": {
+      "post": {"responses": {"201": {"description": "Upload order issued with presigned transfers"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/uploads/{uploadId}/parts": {
+      "post": {"responses": {"default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/uploads/{uploadId}/complete": {
+      "post": {"responses": {"200": {"description": "Upload order completion snapshot (COMPLETED or PARTIAL)"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/uploads/{uploadId}": {
+      "get": {"responses": {"default": {"$ref": "#/components/responses/Error"}}},
+      "delete": {"responses": {"409": {"$ref": "#/components/responses/Error"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/assets/{assetId}": {
+      "patch": {"responses": {"412": {"$ref": "#/components/responses/Error"}, "default": {"$ref": "#/components/responses/Error"}}},
+      "delete": {"responses": {"412": {"$ref": "#/components/responses/Error"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/folders": {
+      "post": {"responses": {"201": {"description": "Folder created"}, "409": {"$ref": "#/components/responses/Error"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/folders/{folderId}": {
+      "patch": {"responses": {"409": {"$ref": "#/components/responses/Error"}, "412": {"$ref": "#/components/responses/Error"}, "default": {"$ref": "#/components/responses/Error"}}},
+      "delete": {"responses": {"409": {"$ref": "#/components/responses/Error"}, "412": {"$ref": "#/components/responses/Error"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/trash/assets/{assetId}": {
+      "delete": {"responses": {"202": {"description": "Purge operation accepted"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/trash/assets/{assetId}/restorations": {
+      "post": {"responses": {"409": {"$ref": "#/components/responses/Error"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/trash/folders/{folderId}": {
+      "delete": {"responses": {"202": {"description": "Purge operation accepted"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/trash/folders/{folderId}/restorations": {
+      "post": {"responses": {"409": {"$ref": "#/components/responses/Error"}, "default": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/media/trash-purges": {
+      "post": {"responses": {"202": {"description": "Purge operation accepted"}, "default": {"$ref": "#/components/responses/Error"}}}
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "mediaKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Media-Key",
+        "description": "Enter the raw MEDIA_ACCESS_APIKEY value, not a SHA-256 digest."
+      },
+      "projectUserBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Optional project credential forwarded only to the configured ContextHook."
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error envelope",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}}
+      }
+    },
+    "schemas": {
+      "JSONRPCRequest": {
+        "type": "object",
+        "required": ["jsonrpc", "method"],
+        "properties": {
+          "jsonrpc": {"type": "string", "enum": ["2.0"]},
+          "id": {"oneOf": [{"type": "integer"}, {"type": "string"}]},
+          "method": {"type": "string"},
+          "params": {"type": "object", "additionalProperties": true}
+        },
+        "additionalProperties": true
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["code", "message", "data", "traceId"],
+        "properties": {
+          "code": {"type": "string"},
+          "message": {"type": "string"},
+          "data": {"type": "object", "nullable": true},
+          "traceId": {"type": "string"}
+        }
+      }
+    }
+  }
+}

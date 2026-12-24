@@ -1,0 +1,12 @@
+*
+!go.mod
+!go.sum
+!pkg/
+!pkg/apikit/
+!pkg/apikit/**
+!services/
+!services/media-api/
+!services/media-api/**
+services/media-api/.env
+services/media-api/.tools/
+services/media-api/var/
