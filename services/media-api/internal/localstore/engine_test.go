@@ -21,7 +21,7 @@ func newTestEngine(t *testing.T, nowFn func() time.Time) *Engine {
 	secret := bytes.Repeat([]byte("k"), 32)
 	eng, err := NewEngine(Config{
 		Root:       t.TempDir(),
-		PublicPath: "/media",
+		PublicPath: "/v1/media/files",
 		Secret:     secret,
 		Now:        nowFn,
 	})
@@ -85,7 +85,7 @@ func TestSinglePutHTTPAndPublicRangeRead(t *testing.T) {
 	}
 
 	// Public Range GET
-	getReq := httptest.NewRequest(http.MethodGet, "/media/"+key, nil)
+	getReq := httptest.NewRequest(http.MethodGet, eng.PublicPath()+"/"+key, nil)
 	getReq.Header.Set("Range", "bytes=0-7")
 	getRec := httptest.NewRecorder()
 	PublicReadHandler(eng).ServeHTTP(getRec, getReq)
@@ -182,7 +182,7 @@ func TestPrivateSignedReadAndDangerousXSSHeaders(t *testing.T) {
 	}
 
 	// Unsigned private read must return 403
-	unauthReq := httptest.NewRequest(http.MethodGet, "/media/"+key, nil)
+	unauthReq := httptest.NewRequest(http.MethodGet, eng.PublicPath()+"/"+key, nil)
 	unauthRec := httptest.NewRecorder()
 	PublicReadHandler(eng).ServeHTTP(unauthRec, unauthReq)
 	if unauthRec.Code != http.StatusForbidden {
@@ -194,7 +194,7 @@ func TestPrivateSignedReadAndDangerousXSSHeaders(t *testing.T) {
 		Key:       key,
 		ExpiresAt: fixedNow.Add(5 * time.Minute).Unix(),
 	})
-	authReq := httptest.NewRequest(http.MethodGet, "/media/"+key+"?"+q.Encode(), nil)
+	authReq := httptest.NewRequest(http.MethodGet, eng.PublicPath()+"/"+key+"?"+q.Encode(), nil)
 	authRec := httptest.NewRecorder()
 	PublicReadHandler(eng).ServeHTTP(authRec, authReq)
 	if authRec.Code != http.StatusOK {
@@ -212,7 +212,7 @@ func TestPrivateSignedReadAndDangerousXSSHeaders(t *testing.T) {
 
 	// Internal directories must never be served
 	_ = os.WriteFile(filepath.Join(eng.Root(), ".tmp", "secret.txt"), []byte("secret"), 0o600)
-	dotReq := httptest.NewRequest(http.MethodGet, "/media/.tmp/secret.txt", nil)
+	dotReq := httptest.NewRequest(http.MethodGet, eng.PublicPath()+"/.tmp/secret.txt", nil)
 	dotRec := httptest.NewRecorder()
 	PublicReadHandler(eng).ServeHTTP(dotRec, dotReq)
 	if dotRec.Code != http.StatusNotFound {

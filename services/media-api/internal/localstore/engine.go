@@ -41,11 +41,10 @@ var (
 )
 
 type Config struct {
-	Root          string
-	PublicPath    string
-	UploadBaseURL string
-	Secret        []byte
-	Now           func() time.Time
+	Root       string
+	PublicPath string
+	Secret     []byte
+	Now        func() time.Time
 }
 
 type ObjectMeta struct {
@@ -81,11 +80,10 @@ type multipartManifest struct {
 }
 
 type Engine struct {
-	root          string
-	publicPath    string
-	uploadBaseURL string
-	signer        *Signer
-	now           func() time.Time
+	root       string
+	publicPath string
+	signer     *Signer
+	now        func() time.Time
 }
 
 func NewEngine(cfg Config) (*Engine, error) {
@@ -114,31 +112,32 @@ func NewEngine(cfg Config) (*Engine, error) {
 	}
 	pubPath := strings.TrimSpace(cfg.PublicPath)
 	if pubPath == "" {
-		pubPath = "/media"
+		pubPath = "/v1/media/files"
 	}
-	if !strings.HasPrefix(pubPath, "/") || pubPath == "/" || strings.Contains(pubPath, "..") || strings.ContainsAny(pubPath, "?#") {
-		return nil, errors.New("invalid localstore publicPath")
+	if !strings.HasPrefix(pubPath, "/v1/media/") || strings.Contains(pubPath, "..") || strings.ContainsAny(pubPath, "?#") {
+		return nil, errors.New("invalid localstore publicPath: must start with /v1/media/")
 	}
 	pubPath = strings.TrimRight(pubPath, "/")
+	if pubPath == ObjectsRoutePrefix || strings.HasPrefix(pubPath, ObjectsRoutePrefix+"/") {
+		return nil, errors.New("invalid localstore publicPath: must not overlap objects route prefix")
+	}
 
 	nowFn := cfg.Now
 	if nowFn == nil {
 		nowFn = func() time.Time { return time.Now().UTC() }
 	}
 	return &Engine{
-		root:          absRoot,
-		publicPath:    pubPath,
-		uploadBaseURL: strings.TrimRight(strings.TrimSpace(cfg.UploadBaseURL), "/"),
-		signer:        signer,
-		now:           nowFn,
+		root:       absRoot,
+		publicPath: pubPath,
+		signer:     signer,
+		now:        nowFn,
 	}, nil
 }
 
-func (e *Engine) Root() string          { return e.root }
-func (e *Engine) PublicPath() string    { return e.publicPath }
-func (e *Engine) UploadBaseURL() string { return e.uploadBaseURL }
-func (e *Engine) Signer() *Signer       { return e.signer }
-func (e *Engine) Now() time.Time        { return e.now().UTC() }
+func (e *Engine) Root() string       { return e.root }
+func (e *Engine) PublicPath() string { return e.publicPath }
+func (e *Engine) Signer() *Signer    { return e.signer }
+func (e *Engine) Now() time.Time     { return e.now().UTC() }
 
 func CleanKey(raw string) (visibility, filename, cleaned string, err error) {
 	trimmed := strings.TrimSpace(strings.TrimPrefix(raw, "/"))

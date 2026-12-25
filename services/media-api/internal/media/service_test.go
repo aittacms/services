@@ -25,7 +25,7 @@ func newTestService(t *testing.T, mutateCfg func(*config.Config)) (*media.Servic
 	now := time.Date(2026, 11, 30, 14, 0, 0, 0, time.UTC)
 	eng, err := localstore.NewEngine(localstore.Config{
 		Root:       t.TempDir(),
-		PublicPath: "/media",
+		PublicPath: "/v1/media/files",
 		Secret:     bytes.Repeat([]byte("m"), 32),
 		Now:        func() time.Time { return now },
 	})
@@ -41,7 +41,7 @@ func newTestService(t *testing.T, mutateCfg func(*config.Config)) (*media.Servic
 	}))
 	t.Cleanup(srv.Close)
 
-	drv, err := storage.NewLocalDriver(eng, srv.URL+"/media", srv.URL)
+	drv, err := storage.NewLocalDriver(eng)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,12 +106,12 @@ func TestOrderPartialSuccessAbortPreservesCompletedAndDeduplicatesBySHA(t *testi
 	if err != nil {
 		t.Fatalf("CreateUploads: %v", err)
 	}
-	if order.Status != media.UploadStatusPending || order.Summary.Total != 2 || order.BaseURL != srv.URL {
+	if order.Status != media.UploadStatusPending || order.Summary.Total != 2 || order.BaseURL != "" {
 		t.Fatalf("unexpected created order: %+v", order)
 	}
 
 	// Upload ONLY the first item
-	req, _ := http.NewRequest(order.Items[0].Upload.Method, order.Items[0].Upload.URL, bytes.NewReader(png))
+	req, _ := http.NewRequest(order.Items[0].Upload.Method, srv.URL+order.Items[0].Upload.URL, bytes.NewReader(png))
 	req.Header.Set("Content-Type", "image/png")
 	resp, err := srv.Client().Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
@@ -195,9 +195,9 @@ func TestMultipartOrderPartResignAndAutoListPartsComplete(t *testing.T) {
 
 	// Upload parts (using resigned URL for part 2)
 	for _, pt := range item.Upload.Parts {
-		uploadURL := pt.URL
+		uploadURL := srv.URL + pt.URL
 		if pt.PartNumber == 2 {
-			uploadURL = resigned.Parts[0].URL
+			uploadURL = srv.URL + resigned.Parts[0].URL
 		}
 		chunk := payload[pt.OffsetBytes : pt.OffsetBytes+pt.SizeBytes]
 		req, _ := http.NewRequest(pt.Method, uploadURL, bytes.NewReader(chunk))
@@ -238,7 +238,7 @@ func TestSecurityAllowBlockAndDisguisedHTMLRejection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUploads: %v", err)
 	}
-	req, _ := http.NewRequest(order.Items[0].Upload.Method, order.Items[0].Upload.URL, bytes.NewReader(htmlPayload))
+	req, _ := http.NewRequest(order.Items[0].Upload.Method, srv.URL+order.Items[0].Upload.URL, bytes.NewReader(htmlPayload))
 	req.Header.Set("Content-Type", "image/jpeg")
 	resp, err := srv.Client().Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
@@ -275,7 +275,7 @@ func TestExpiryGCOnlyCleansPendingAndPurgeWorkerDeletesStorage(t *testing.T) {
 	}
 	// Upload both objects, complete ONLY the first
 	for _, it := range order.Items {
-		req, _ := http.NewRequest(it.Upload.Method, it.Upload.URL, bytes.NewReader(png))
+		req, _ := http.NewRequest(it.Upload.Method, srv.URL+it.Upload.URL, bytes.NewReader(png))
 		req.Header.Set("Content-Type", "image/png")
 		resp, _ := srv.Client().Do(req)
 		_ = resp.Body.Close()

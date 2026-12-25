@@ -15,8 +15,18 @@
    - **不中转业务文件字节**，JSON 请求体体积维持轻量级限制。
 2. **数据面（预签名直传与对象读取）**：
    - 根据后端存储配置自动切换为 `local`（内置本地对象引擎）、`tencent_cos` 或 `aliyun_oss`。
-   - **上传直传**：客户端使用控制面签发的短期预签名 `PUT` URL，直接把文件字节发送到数据面（`local` 为 `PUT /storage/v1/objects/:visibility/:filename`，云存储为对应 COS/OSS 预签名 URL）。
-   - **对象读取**：公开资产返回持久可读 `url`；私有资产需通过控制面换取带签名的临时读取 URL（`local` 对应 `GET|HEAD /media/:visibility/:filename?...`）。
+   - **上传直传**：客户端使用控制面签发的短期预签名 `PUT` URL，直接把文件字节发送到数据面（`local` 返回根相对绝对路径 `PUT /v1/media/objects/:visibility/:filename?...`，前端统一用 `new URL(url, apiOrigin)` 拼接；云存储返回完整 COS/OSS 预签名 URL）。
+   - **对象读取**：公开资产返回持久可读 `url`；私有资产需通过控制面换取带签名的临时读取 URL（`local` 返回根相对绝对路径 `GET|HEAD /v1/media/files/:visibility/:filename?...`）。
+
+### 1.0 跨域（CORS）与云存储桶最简规则
+
+- **后端统一 CORS**：控制面、`/v1/media/objects/*` 与 `/v1/media/files/*` 均由 `github.com/aittacms/apikit/cors` 统一处理（通过 `MEDIA_CORS_ALLOWEDORIGINS` 与 `MEDIA_CORS_ALLOWCREDENTIALS` 配置），自动响应 `OPTIONS` 预检并暴露 `X-Trace-ID`、`Location`、`ETag`、`Retry-After`。
+- **云存储直传（COS / OSS / Cloudflare R2）**：浏览器直传不经过后端，因此需要在目标桶配置 **1 条最简 CORS 规则**（后端签发已收敛至仅需标准 `Content-Type` 头）：
+  - Allowed Origins：`https://你的前端域名`
+  - Allowed Methods：`GET`, `HEAD`, `PUT`
+  - Allowed Headers：`Content-Type`
+  - Expose Headers：`ETag`
+  - Max Age：`86400`
 
 ### 1.1 鉴权与公共请求头
 
@@ -64,7 +74,7 @@
 | 功能 | 说明 | HTTP 接口 | 状态码 | MCP 工具 |
 |---|---|---|---|---|
 | 创建上传单并签发直传凭证 | 一次支持签发 `1..100` 个待上传文件，自动按文件大小（或 `multipart: true`）选择单文件直传 `single_put` 或分片 `multipart`，返回唯一 `uploadId`、子项 `itemId` 与直传 URL | `POST /v1/media/uploads` | `201` | `media_create_uploads` |
-| 直传文件/分片字节到数据面 | 客户端直接将二进制内容 `PUT` 到签发返回的 `item.upload.url` 或 `item.upload.parts[i].url`；若为分片，记录响应头中的 `ETag` 供加速合并 | `PUT {item.upload.url}` / `PUT {part.url}`（`local` 为 `/storage/v1/objects/:visibility/:filename`） | `200` | **无**（MCP 不传输文件内容，由客户端/宿主执行 PUT） |
+| 直传文件/分片字节到数据面 | 客户端直接将二进制内容 `PUT` 到签发返回的 `item.upload.url` 或 `item.upload.parts[i].url`；若为分片，记录响应头中的 `ETag` 供加速合并 | `PUT {item.upload.url}` / `PUT {part.url}`（`local` 为 `/v1/media/objects/:visibility/:filename`） | `200` | **无**（MCP 不传输文件内容，由客户端/宿主执行 PUT） |
 | 分片 URL 按需签发 / 过期续签 | 当大文件部分分片上传签名过期或分批签名时，必须指定 `itemId` 与 `partNumbers` 重新签发 | `POST /v1/media/uploads/:uploadId/parts` | `200` | `media_sign_upload_parts` |
 | 确认落库与部分成功处理 | 校验对象大小/SHA256、读取头部字节进行魔数与 XSS 嗅探、解析图片宽高；分片模式支持自动 `ListParts` 合并；为栅格图片创建异步缩略图任务。支持整单 `{}` 或子项 `items[]` 确认，存在部分成功时主单状态为 `PARTIAL` 并统一返回 `200 OK` | `POST /v1/media/uploads/:uploadId/complete` | `200` | `media_complete_uploads` |
 | 查询上传单进度 | 获取订单主状态（`PENDING`/`PARTIAL`/`COMPLETED`/`ABORTED`/`EXPIRED`/`FAILED`）、统计摘要 `summary` 及各 `itemId` 详情 | `GET /v1/media/uploads/:uploadId` | `200` | `media_get_upload` |
@@ -79,7 +89,7 @@
 | 更新资产元数据与焦点裁剪 | 更新 `displayName`、`alt`、`caption`、`folderId`、`tags`、`customFields`、`focalPoint`（`x`/`y` ∈ `[0,1]`）；修改图片 `focalPoint` 会自动重新排队裁剪 `fit=cover` 规格（支持 `If-Match` 乐观锁） | `PATCH /v1/media/assets/:assetId` | `200` | `media_update_asset` |
 | 软删除资产（移入回收站） | 将资产软删除至回收站，可随时还原，不立即删除底层物理文件（支持 `If-Match` 乐观锁） | `DELETE /v1/media/assets/:assetId` | `204` | `media_delete_asset` |
 | 签发私有/临时读取 URL | 为指定资产签发有效期可控（`ttlSeconds`）的临时读取地址，私有资产读取必用 | `POST /v1/media/assets/:assetId/signed-url` | `200` | `media_create_signed_url` |
-| 读取/下载媒体对象（本地数据面） | 当使用内置 `local` 存储时直接托管静态读取与下载，支持 HTTP `Range`（`206 Partial Content`）、`ETag` 缓存控制及安全响应头（`X-Content-Type-Options: nosniff` 等）；若配置 COS/OSS 则由其自身域名/CDN 承接 | `GET / HEAD /media/:visibility/:filename` | `200` / `206` | — |
+| 读取/下载媒体对象（本地数据面） | 当使用内置 `local` 存储时直接托管静态读取与下载，支持 HTTP `Range`（`206 Partial Content`）、`ETag` 缓存控制及安全响应头（`X-Content-Type-Options: nosniff` 等）；若配置 COS/OSS 则由其自身域名/CDN 承接 | `GET / HEAD /v1/media/files/:visibility/:filename` | `200` / `206` | — |
 
 ### 2.4 逻辑文件夹（Folder）管理
 

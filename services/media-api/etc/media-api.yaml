@@ -18,13 +18,19 @@ Access:
   ContextHook:
     Endpoint: ""
 
+CORS:
+  AllowedOrigins: []
+  AllowedMethods: []
+  AllowedHeaders: []
+  ExposedHeaders: []
+  AllowCredentials: false
+  MaxAgeSeconds: 86400
+
 Storage:
   Provider: local
   Local:
     Root: ./var/media
-    PublicPath: /media
-    PublicBaseURL: ""
-    UploadBaseURL: ""
+    PublicPath: /v1/media/files
   COS:
     Bucket: ""
     Region: ""

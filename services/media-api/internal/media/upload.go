@@ -226,7 +226,7 @@ func (s *Service) CreateUploads(ctx context.Context, principal Principal, idempo
 					SizeBytes:   pLen,
 					Method:      signed.Method,
 					Path:        signed.Path,
-					URL:         s.resolveTransferURL(ctx, signed.URL, signed.Path),
+					URL:         s.resolveTransferURL(signed.URL, signed.Path),
 					Headers:     signed.Headers,
 				})
 			}
@@ -252,7 +252,7 @@ func (s *Service) CreateUploads(ctx context.Context, principal Principal, idempo
 			transfer = &UploadTransfer{
 				Method:  signed.Method,
 				Path:    signed.Path,
-				URL:     s.resolveTransferURL(ctx, signed.URL, signed.Path),
+				URL:     s.resolveTransferURL(signed.URL, signed.Path),
 				Headers: signed.Headers,
 			}
 		}
@@ -328,7 +328,7 @@ func (s *Service) attachFreshTransfers(ctx context.Context, sess *UploadSessionR
 				}
 				parts = append(parts, UploadPartTransfer{
 					PartNumber: pn, OffsetBytes: offset, SizeBytes: pLen,
-					Method: signed.Method, Path: signed.Path, URL: s.resolveTransferURL(ctx, signed.URL, signed.Path), Headers: signed.Headers,
+					Method: signed.Method, Path: signed.Path, URL: s.resolveTransferURL(signed.URL, signed.Path), Headers: signed.Headers,
 				})
 			}
 			transfers[item.ID] = &UploadTransfer{PartSizeBytes: item.PartSizeBytes, PartCount: item.PartCount, Parts: parts}
@@ -344,7 +344,7 @@ func (s *Service) attachFreshTransfers(ctx context.Context, sess *UploadSessionR
 				return err
 			}
 			transfers[item.ID] = &UploadTransfer{
-				Method: signed.Method, Path: signed.Path, URL: s.resolveTransferURL(ctx, signed.URL, signed.Path), Headers: signed.Headers,
+				Method: signed.Method, Path: signed.Path, URL: s.resolveTransferURL(signed.URL, signed.Path), Headers: signed.Headers,
 			}
 		}
 	}
@@ -430,7 +430,7 @@ func (s *Service) SignUploadParts(ctx context.Context, principal Principal, uplo
 			SizeBytes:   pLen,
 			Method:      signed.Method,
 			Path:        signed.Path,
-			URL:         s.resolveTransferURL(ctx, signed.URL, signed.Path),
+			URL:         s.resolveTransferURL(signed.URL, signed.Path),
 			Headers:     signed.Headers,
 		})
 	}
@@ -863,7 +863,7 @@ func (s *Service) projectOrder(ctx context.Context, sess UploadSessionRecord, tr
 		UploadID:  sess.ID,
 		Status:    sess.Status,
 		Provider:  sess.Provider,
-		BaseURL:   s.effectiveBaseURL(ctx),
+		BaseURL:   s.effectiveBaseURL(),
 		ExpiresAt: sess.ExpiresAt,
 		Summary:   summary,
 		Items:     items,
@@ -872,15 +872,11 @@ func (s *Service) projectOrder(ctx context.Context, sess UploadSessionRecord, tr
 	}
 }
 
-func (s *Service) resolveTransferURL(ctx context.Context, rawURL, reqPath string) string {
+func (s *Service) resolveTransferURL(rawURL, reqPath string) string {
 	if strings.HasPrefix(rawURL, "http://") || strings.HasPrefix(rawURL, "https://") {
 		return rawURL
 	}
-	base := s.effectiveBaseURL(ctx)
-	if base == "" {
-		return reqPath
-	}
-	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(reqPath, "/")
+	return reqPath
 }
 
 func parseVisibility(raw string) (storage.Visibility, error) {

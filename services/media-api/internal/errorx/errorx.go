@@ -3,7 +3,7 @@ package errorx
 import (
 	"errors"
 
-	"github.com/aittacms/services/pkg/apikit/apperror"
+	"github.com/aittacms/apikit/apperror"
 )
 
 type CodeError = apperror.AppError

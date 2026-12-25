@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aittacms/services/pkg/apikit/apperror"
+	"github.com/aittacms/apikit/apperror"
 )
 
 const (

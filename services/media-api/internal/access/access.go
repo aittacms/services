@@ -13,8 +13,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/aittacms/services/pkg/apikit/apperror"
-	"github.com/aittacms/services/pkg/apikit/tracing"
+	"github.com/aittacms/apikit/apperror"
+	"github.com/aittacms/apikit/tracing"
 )
 
 var (

@@ -16,17 +16,6 @@ import (
 	"github.com/aittacms/services/services/media-api/internal/storage"
 )
 
-type requestBaseURLKey struct{}
-
-func WithRequestBaseURL(ctx context.Context, baseURL string) context.Context {
-	return context.WithValue(ctx, requestBaseURLKey{}, strings.TrimRight(strings.TrimSpace(baseURL), "/"))
-}
-
-func RequestBaseURLFromContext(ctx context.Context) string {
-	v, _ := ctx.Value(requestBaseURLKey{}).(string)
-	return v
-}
-
 type Service struct {
 	repo   Repository
 	driver storage.Driver
@@ -68,14 +57,11 @@ func (s *Service) Driver() storage.Driver { return s.driver }
 func (s *Service) Repo() Repository       { return s.repo }
 func (s *Service) Config() config.Config  { return s.cfg }
 
-func (s *Service) effectiveBaseURL(ctx context.Context) string {
-	if base := strings.TrimRight(strings.TrimSpace(s.driver.BaseURL()), "/"); base != "" {
-		return base
-	}
-	return RequestBaseURLFromContext(ctx)
+func (s *Service) effectiveBaseURL() string {
+	return strings.TrimRight(strings.TrimSpace(s.driver.BaseURL()), "/")
 }
 
-func (s *Service) Capabilities(ctx context.Context) Capabilities {
+func (s *Service) Capabilities(_ context.Context) Capabilities {
 	policies := s.FormatPolicies()
 	formats := make([]FormatPolicyInfo, 0, len(policies))
 	for _, p := range policies {
@@ -101,7 +87,7 @@ func (s *Service) Capabilities(ctx context.Context) Capabilities {
 	}
 	return Capabilities{
 		Provider:                string(s.driver.Provider()),
-		BaseURL:                 s.effectiveBaseURL(ctx),
+		BaseURL:                 s.effectiveBaseURL(),
 		MaxFileSizeBytes:        s.cfg.Upload.MaxFileSizeBytes,
 		CredentialTTLSeconds:    int64(s.cfg.Upload.CredentialTTL() / time.Second),
 		MultipartThresholdBytes: s.cfg.Upload.MultipartThresholdBytes,

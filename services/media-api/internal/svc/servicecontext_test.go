@@ -21,7 +21,7 @@ func TestServiceContextLocalInitializationAndPublicPrefixes(t *testing.T) {
 			Provider: "local",
 			Local: config.LocalStorageConfig{
 				Root:       t.TempDir(),
-				PublicPath: "/media",
+				PublicPath: "/v1/media/files",
 			},
 		},
 	}
@@ -34,7 +34,7 @@ func TestServiceContextLocalInitializationAndPublicPrefixes(t *testing.T) {
 	if ctx.Driver == nil || ctx.LocalEngine == nil {
 		t.Fatalf("expected local driver and engine initialized")
 	}
-	if len(ctx.Access.PublicPrefixes) != 2 || ctx.Access.PublicPrefixes[0] != localstore.ObjectsRoutePrefix || ctx.Access.PublicPrefixes[1] != "/media" {
+	if len(ctx.Access.PublicPrefixes) != 2 || ctx.Access.PublicPrefixes[0] != localstore.ObjectsRoutePrefix || ctx.Access.PublicPrefixes[1] != "/v1/media/files" {
 		t.Fatalf("unexpected public prefixes: %v", ctx.Access.PublicPrefixes)
 	}
 

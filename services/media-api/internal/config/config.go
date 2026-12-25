@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/JsonLee12138/confy"
+	"github.com/aittacms/apikit/cors"
 	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/service"
 	"github.com/zeromicro/go-zero/rest"
@@ -75,6 +76,7 @@ type Config struct {
 	Signature        rest.SignatureConf   `yaml:"Signature" json:"signature" confy:"Signature"`
 	Middlewares      rest.MiddlewaresConf `yaml:"Middlewares" json:"middlewares" confy:"Middlewares"`
 	Access           AccessConfig         `yaml:"Access" json:"access" confy:"Access"`
+	CORS             CORSConfig           `yaml:"CORS" json:"cors" confy:"CORS"`
 	Storage          StorageConfig        `yaml:"Storage" json:"storage" confy:"Storage"`
 	Postgres         PostgresConfig       `yaml:"Postgres" json:"postgres" confy:"Postgres"`
 	Upload           UploadConfig         `yaml:"Upload" json:"upload" confy:"Upload"`
@@ -284,28 +286,67 @@ func (c *AccessConfig) Runtime() (access.Pipeline, error) {
 	}, nil
 }
 
-func (c Config) ValidateStandaloneSecurity() error {
-	if !strings.EqualFold(strings.TrimSpace(c.Mode), "pro") {
-		return nil
+type CORSConfig struct {
+	AllowedOrigins   []string `yaml:"AllowedOrigins" json:"allowedOrigins" confy:"AllowedOrigins"`
+	AllowedMethods   []string `yaml:"AllowedMethods" json:"allowedMethods" confy:"AllowedMethods"`
+	AllowedHeaders   []string `yaml:"AllowedHeaders" json:"allowedHeaders" confy:"AllowedHeaders"`
+	ExposedHeaders   []string `yaml:"ExposedHeaders" json:"exposedHeaders" confy:"ExposedHeaders"`
+	AllowCredentials bool     `yaml:"AllowCredentials" json:"allowCredentials" confy:"AllowCredentials"`
+	MaxAgeSeconds    int      `yaml:"MaxAgeSeconds" json:"maxAgeSeconds" confy:"MaxAgeSeconds"`
+}
+
+func (c CORSConfig) ToApikit() cors.Config {
+	headers := splitList(c.AllowedHeaders)
+	if len(headers) == 0 {
+		headers = append(cors.DefaultAllowedHeaders(), "X-Media-Key")
 	}
-	if strings.TrimSpace(c.CertFile) == "" || strings.TrimSpace(c.KeyFile) == "" {
-		return fmt.Errorf("production media-api requires inbound TLS certificate and key")
+	return cors.Config{
+		AllowedOrigins:   splitList(c.AllowedOrigins),
+		AllowedMethods:   splitList(c.AllowedMethods),
+		AllowedHeaders:   headers,
+		ExposedHeaders:   splitList(c.ExposedHeaders),
+		AllowCredentials: c.AllowCredentials,
+		MaxAgeSeconds:    c.MaxAgeSeconds,
+	}
+}
+
+func (c CORSConfig) Validate() error {
+	return c.ToApikit().Validate()
+}
+
+func splitList(values []string) []string {
+	var out []string
+	for _, raw := range values {
+		for _, part := range strings.Split(raw, ",") {
+			v := strings.TrimSpace(part)
+			if v != "" {
+				out = append(out, v)
+			}
+		}
+	}
+	return out
+}
+
+func (c Config) ValidateStandaloneSecurity() error {
+	hasCert := strings.TrimSpace(c.CertFile) != ""
+	hasKey := strings.TrimSpace(c.KeyFile) != ""
+	if hasCert != hasKey {
+		return fmt.Errorf("CertFile and KeyFile must both be configured or both omitted")
 	}
 	endpoint := strings.TrimSpace(c.Access.ContextHook.Endpoint)
 	if endpoint == "" {
 		return nil
 	}
 	u, err := url.Parse(endpoint)
-	if err != nil {
+	if err != nil || u.Host == "" {
 		return fmt.Errorf("invalid ContextHook endpoint")
 	}
-	if u.Scheme == "http" || u.Scheme == "grpc" {
-		host := u.Hostname()
-		if host != "localhost" && host != "127.0.0.1" && host != "::1" {
-			return fmt.Errorf("production plaintext ContextHook must use loopback")
-		}
+	switch u.Scheme {
+	case "http", "https", "grpc", "grpcs":
+		return nil
+	default:
+		return fmt.Errorf("unsupported ContextHook endpoint scheme")
 	}
-	return nil
 }
 
 type StorageConfig struct {
@@ -316,10 +357,8 @@ type StorageConfig struct {
 }
 
 type LocalStorageConfig struct {
-	Root          string `yaml:"Root" json:"root" confy:"Root"`
-	PublicPath    string `yaml:"PublicPath" json:"publicPath" confy:"PublicPath"`
-	PublicBaseURL string `yaml:"PublicBaseURL" json:"publicBaseUrl" confy:"PublicBaseURL"`
-	UploadBaseURL string `yaml:"UploadBaseURL" json:"uploadBaseUrl" confy:"UploadBaseURL"`
+	Root       string `yaml:"Root" json:"root" confy:"Root"`
+	PublicPath string `yaml:"PublicPath" json:"publicPath" confy:"PublicPath"`
 }
 
 type COSStorageConfig struct {
@@ -366,12 +405,6 @@ func (c StorageConfig) Validate() error {
 		if _, err := normalizeLocalPublicPath(c.Local.PublicPath); err != nil {
 			return err
 		}
-		if err := validateOptionalHTTPURL(c.Local.PublicBaseURL); err != nil {
-			return err
-		}
-		if err := validateOptionalHTTPURL(c.Local.UploadBaseURL); err != nil {
-			return err
-		}
 	case storage.ProviderTencentCOS:
 		if strings.TrimSpace(c.COS.Bucket) == "" || strings.TrimSpace(c.COS.Region) == "" ||
 			strings.TrimSpace(c.COS.SecretID) == "" || strings.TrimSpace(c.COS.SecretKey) == "" {
@@ -407,19 +440,14 @@ func (c StorageConfig) BuildDriver(signingSecret []byte) (storage.Driver, *local
 	case storage.ProviderLocal:
 		pubPath, _ := normalizeLocalPublicPath(c.Local.PublicPath)
 		eng, err := localstore.NewEngine(localstore.Config{
-			Root:          c.Local.Root,
-			PublicPath:    pubPath,
-			UploadBaseURL: c.Local.UploadBaseURL,
-			Secret:        signingSecret,
+			Root:       c.Local.Root,
+			PublicPath: pubPath,
+			Secret:     signingSecret,
 		})
 		if err != nil {
 			return nil, nil, err
 		}
-		publicBase := strings.TrimRight(strings.TrimSpace(c.Local.PublicBaseURL), "/")
-		if publicBase == "" {
-			publicBase = pubPath
-		}
-		drv, err := storage.NewLocalDriver(eng, publicBase, c.Local.UploadBaseURL)
+		drv, err := storage.NewLocalDriver(eng)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -453,12 +481,16 @@ func (c StorageConfig) BuildDriver(signingSecret []byte) (storage.Driver, *local
 func normalizeLocalPublicPath(raw string) (string, error) {
 	value := strings.TrimSpace(raw)
 	if value == "" {
-		value = "/media"
+		value = "/v1/media/files"
 	}
-	if !strings.HasPrefix(value, "/") || strings.Contains(value, "..") || strings.ContainsAny(value, "?#") || value == "/" {
+	if !strings.HasPrefix(value, "/v1/media/") || strings.Contains(value, "..") || strings.ContainsAny(value, "?#") {
 		return "", ErrInvalidStorageConfig
 	}
-	return strings.TrimRight(value, "/"), nil
+	normalized := strings.TrimRight(value, "/")
+	if normalized == localstore.ObjectsRoutePrefix || strings.HasPrefix(normalized, localstore.ObjectsRoutePrefix+"/") {
+		return "", ErrInvalidStorageConfig
+	}
+	return normalized, nil
 }
 
 func validateOptionalHTTPURL(raw string) error {
@@ -699,6 +731,9 @@ func Load(path string) (Config, error) {
 	}
 	if err := cfg.CustomFields.Validate(); err != nil {
 		return Config{}, fmt.Errorf("validate custom fields: %w", err)
+	}
+	if err := cfg.CORS.Validate(); err != nil {
+		return Config{}, fmt.Errorf("validate cors: %w", err)
 	}
 	return cfg, nil
 }

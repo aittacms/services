@@ -54,13 +54,13 @@ func TestFocalPointCoverCroppingAndWorkerLifecycle(t *testing.T) {
 	// Full Worker execution against MemoryRepository + LocalDriver
 	eng, err := localstore.NewEngine(localstore.Config{
 		Root:       t.TempDir(),
-		PublicPath: "/media",
+		PublicPath: "/v1/media/files",
 		Secret:     bytes.Repeat([]byte("f"), 32),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	drv, err := storage.NewLocalDriver(eng, "/media", "")
+	drv, err := storage.NewLocalDriver(eng)
 	if err != nil {
 		t.Fatal(err)
 	}

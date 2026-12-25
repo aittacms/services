@@ -117,11 +117,25 @@ func TestStorageConfigValidationAndBuildDriver(t *testing.T) {
 
 	localCfg := StorageConfig{
 		Provider: "local",
-		Local:    LocalStorageConfig{Root: t.TempDir(), PublicPath: "/media"},
+		Local:    LocalStorageConfig{Root: t.TempDir(), PublicPath: "/v1/media/files"},
 	}
 	drv, eng, err := localCfg.BuildDriver(secret)
 	if err != nil || drv.Provider() != storage.ProviderLocal || eng == nil {
 		t.Fatalf("local BuildDriver failed: drv=%v eng=%v err=%v", drv, eng, err)
+	}
+	badLocalCfg := StorageConfig{
+		Provider: "local",
+		Local:    LocalStorageConfig{Root: t.TempDir(), PublicPath: "/media"},
+	}
+	if err := badLocalCfg.Validate(); !errors.Is(err, ErrInvalidStorageConfig) {
+		t.Fatalf("expected ErrInvalidStorageConfig for publicPath outside /v1/media/, got %v", err)
+	}
+	overlapLocalCfg := StorageConfig{
+		Provider: "local",
+		Local:    LocalStorageConfig{Root: t.TempDir(), PublicPath: "/v1/media/objects"},
+	}
+	if err := overlapLocalCfg.Validate(); !errors.Is(err, ErrInvalidStorageConfig) {
+		t.Fatalf("expected ErrInvalidStorageConfig for publicPath overlapping objects prefix, got %v", err)
 	}
 
 	cosCfg := StorageConfig{
@@ -200,5 +214,65 @@ func TestFormatConfigValidation(t *testing.T) {
 		if err := (FormatConfig{Definitions: []FormatDefinition{{Name: name}}}).Validate(); err == nil {
 			t.Errorf("expected invalid format name %q rejected", name)
 		}
+	}
+}
+
+func TestValidateStandaloneSecurityAllowsProWithoutTLSAndRemotePlaintextHook(t *testing.T) {
+	t.Parallel()
+
+	cfg := Config{
+		Mode: "pro",
+		Access: AccessConfig{
+			ContextHook: ContextHookConfig{Endpoint: "http://auth-api:8081/internal/context"},
+		},
+	}
+	if err := cfg.ValidateStandaloneSecurity(); err != nil {
+		t.Fatalf("expected pro mode without TLS and remote plaintext hook allowed, got %v", err)
+	}
+
+	halfTLS := Config{Mode: "pro", CertFile: "/etc/ssl/cert.pem"}
+	if err := halfTLS.ValidateStandaloneSecurity(); err == nil {
+		t.Fatal("expected half-configured TLS (CertFile without KeyFile) rejected")
+	}
+
+	badScheme := Config{
+		Mode:   "pro",
+		Access: AccessConfig{ContextHook: ContextHookConfig{Endpoint: "ftp://auth-api:21/context"}},
+	}
+	if err := badScheme.ValidateStandaloneSecurity(); err == nil {
+		t.Fatal("expected unsupported ContextHook scheme rejected")
+	}
+}
+
+func TestCORSConfigEnvOverrideAndValidation(t *testing.T) {
+	t.Setenv("MEDIA_CORS_ALLOWEDORIGINS", "https://admin.example.com, https://cms.example.com")
+	t.Setenv("MEDIA_CORS_ALLOWCREDENTIALS", "true")
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "media-api.yaml")
+	yamlContent := `Name: media-api
+CORS:
+  AllowedOrigins: []
+  AllowCredentials: false
+  MaxAgeSeconds: 86400
+`
+	if err := os.WriteFile(path, []byte(yamlContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	apikitCfg := cfg.CORS.ToApikit()
+	if len(apikitCfg.AllowedOrigins) != 2 || apikitCfg.AllowedOrigins[0] != "https://admin.example.com" || apikitCfg.AllowedOrigins[1] != "https://cms.example.com" {
+		t.Fatalf("unexpected CORS AllowedOrigins: %v", apikitCfg.AllowedOrigins)
+	}
+	if !apikitCfg.AllowCredentials {
+		t.Fatal("expected AllowCredentials=true")
+	}
+
+	bad := CORSConfig{AllowedOrigins: []string{"*"}, AllowCredentials: true}
+	if err := bad.Validate(); err == nil {
+		t.Fatal("expected wildcard origin with AllowCredentials rejected")
 	}
 }

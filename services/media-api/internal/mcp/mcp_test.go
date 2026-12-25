@@ -21,7 +21,7 @@ import (
 func TestMCPOfficialEndToEndUploadAndFolderWorkflow(t *testing.T) {
 	eng, err := localstore.NewEngine(localstore.Config{
 		Root:       t.TempDir(),
-		PublicPath: "/media",
+		PublicPath: "/v1/media/files",
 		Secret:     bytes.Repeat([]byte("m"), 32),
 	})
 	if err != nil {
@@ -37,7 +37,7 @@ func TestMCPOfficialEndToEndUploadAndFolderWorkflow(t *testing.T) {
 	}))
 	defer storageSrv.Close()
 
-	drv, err := storage.NewLocalDriver(eng, storageSrv.URL+"/media", storageSrv.URL)
+	drv, err := storage.NewLocalDriver(eng)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestMCPOfficialEndToEndUploadAndFolderWorkflow(t *testing.T) {
 	putURL := uploadInfo["url"].(string)
 
 	// 4. Direct HTTP PUT to localstore
-	putReq, _ := http.NewRequest(http.MethodPut, putURL, bytes.NewReader(pngBytes))
+	putReq, _ := http.NewRequest(http.MethodPut, storageSrv.URL+putURL, bytes.NewReader(pngBytes))
 	putReq.Header.Set("Content-Type", "image/png")
 	putRes, err := storageSrv.Client().Do(putReq)
 	if err != nil || putRes.StatusCode != http.StatusOK {

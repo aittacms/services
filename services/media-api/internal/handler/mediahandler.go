@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aittacms/services/pkg/apikit/apiresponse"
-	"github.com/aittacms/services/pkg/apikit/apperror"
+	"github.com/aittacms/apikit/apiresponse"
+	"github.com/aittacms/apikit/apperror"
 	"github.com/zeromicro/go-zero/rest/pathvar"
 
 	"github.com/aittacms/services/services/media-api/internal/auth"
@@ -36,7 +36,7 @@ func principalFromReq(r *http.Request) media.Principal {
 }
 
 func enrichedContext(r *http.Request) context.Context {
-	return media.WithRequestBaseURL(r.Context(), requestBaseURL(r))
+	return r.Context()
 }
 
 func CreateUploadsHandler(s *svc.ServiceContext) http.HandlerFunc {

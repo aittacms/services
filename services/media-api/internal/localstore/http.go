@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const ObjectsRoutePrefix = "/storage/v1/objects"
+const ObjectsRoutePrefix = "/v1/media/objects"
 
 // ObjectPutHandler serves presigned single PUT and multipart part PUT requests
 // for the built-in local object store.

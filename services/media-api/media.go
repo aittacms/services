@@ -8,8 +8,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/aittacms/services/pkg/apikit/apperror"
-	"github.com/aittacms/services/pkg/apikit/tracing"
+	"github.com/aittacms/apikit/apperror"
+	"github.com/aittacms/apikit/tracing"
 	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/rest"
 
@@ -54,7 +54,11 @@ func main() {
 		}
 	}()
 
-	server := rest.MustNewServer(cfg.ToRestConf(), rest.WithNotFoundHandler(handler.LocalStaticHandler(ctx)))
+	server := rest.MustNewServer(
+		cfg.ToRestConf(),
+		rest.WithRouter(handler.NewCORSRouter(cfg.CORS.ToApikit())),
+		rest.WithNotFoundHandler(handler.LocalStaticHandler(ctx)),
+	)
 	defer server.Stop()
 
 	server.Use(rest.ToMiddleware(func(next http.Handler) http.Handler {

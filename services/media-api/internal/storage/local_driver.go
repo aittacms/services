@@ -4,46 +4,31 @@ import (
 	"context"
 	"errors"
 	"io"
-	"strings"
 	"time"
 
 	"github.com/aittacms/services/services/media-api/internal/localstore"
 )
 
 type LocalDriver struct {
-	engine        *localstore.Engine
-	publicBaseURL string
-	uploadBaseURL string
+	engine *localstore.Engine
 }
 
-func NewLocalDriver(engine *localstore.Engine, publicBaseURL, uploadBaseURL string) (*LocalDriver, error) {
+func NewLocalDriver(engine *localstore.Engine) (*LocalDriver, error) {
 	if engine == nil {
 		return nil, errors.New("localstore engine is required")
 	}
-	pub := strings.TrimRight(strings.TrimSpace(publicBaseURL), "/")
-	if pub == "" {
-		pub = engine.PublicPath()
-	}
-	up := strings.TrimRight(strings.TrimSpace(uploadBaseURL), "/")
-	if up == "" {
-		up = engine.UploadBaseURL()
-	}
-	return &LocalDriver{
-		engine:        engine,
-		publicBaseURL: pub,
-		uploadBaseURL: up,
-	}, nil
+	return &LocalDriver{engine: engine}, nil
 }
 
 func (d *LocalDriver) Provider() Provider { return ProviderLocal }
-func (d *LocalDriver) BaseURL() string    { return d.uploadBaseURL }
+func (d *LocalDriver) BaseURL() string    { return "" }
 
 func (d *LocalDriver) PublicURL(key string) (string, error) {
 	_, cleaned, err := ParseObjectKey(key)
 	if err != nil {
 		return "", err
 	}
-	return d.publicBaseURL + "/" + cleaned, nil
+	return d.engine.PublicPath() + "/" + cleaned, nil
 }
 
 func (d *LocalDriver) SignReadURL(_ context.Context, key string, ttl time.Duration) (SignedReadURL, error) {
@@ -56,14 +41,14 @@ func (d *LocalDriver) SignReadURL(_ context.Context, key string, ttl time.Durati
 	}
 	expiresAt := d.engine.Now().Add(ttl)
 	if vis == VisibilityPublic {
-		return SignedReadURL{URL: d.publicBaseURL + "/" + cleaned, ExpiresAt: expiresAt}, nil
+		return SignedReadURL{URL: d.engine.PublicPath() + "/" + cleaned, ExpiresAt: expiresAt}, nil
 	}
 	q := d.engine.Signer().SignRead(localstore.ReadClaims{
 		Key:       cleaned,
 		ExpiresAt: expiresAt.Unix(),
 	})
 	return SignedReadURL{
-		URL:       d.publicBaseURL + "/" + cleaned + "?" + q.Encode(),
+		URL:       d.engine.PublicPath() + "/" + cleaned + "?" + q.Encode(),
 		ExpiresAt: expiresAt,
 	}, nil
 }
@@ -90,7 +75,7 @@ func (d *LocalDriver) SignSinglePut(_ context.Context, req SinglePutRequest) (Pr
 	return PresignedTransfer{
 		Method:  "PUT",
 		Path:    reqPath,
-		URL:     joinURL(d.uploadBaseURL, reqPath),
+		URL:     reqPath,
 		Headers: map[string]string{"Content-Type": req.ContentType},
 	}, nil
 }
@@ -123,7 +108,7 @@ func (d *LocalDriver) SignUploadPart(_ context.Context, req UploadPartRequest) (
 	return PresignedTransfer{
 		Method:  "PUT",
 		Path:    reqPath,
-		URL:     joinURL(d.uploadBaseURL, reqPath),
+		URL:     reqPath,
 		Headers: map[string]string{},
 	}, nil
 }
@@ -212,11 +197,4 @@ func mapLocalError(err error) error {
 	default:
 		return err
 	}
-}
-
-func joinURL(base, rel string) string {
-	if base == "" {
-		return rel
-	}
-	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(rel, "/")
 }

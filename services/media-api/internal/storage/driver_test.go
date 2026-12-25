@@ -23,7 +23,7 @@ func TestLocalDriverFullContract(t *testing.T) {
 	fixedNow := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	eng, err := localstore.NewEngine(localstore.Config{
 		Root:       t.TempDir(),
-		PublicPath: "/media",
+		PublicPath: "/v1/media/files",
 		Secret:     bytes.Repeat([]byte("s"), 32),
 		Now:        func() time.Time { return fixedNow },
 	})
@@ -39,12 +39,12 @@ func TestLocalDriverFullContract(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	drv, err := NewLocalDriver(eng, srv.URL+"/media", srv.URL)
+	drv, err := NewLocalDriver(eng)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if drv.Provider() != ProviderLocal || drv.BaseURL() != srv.URL {
-		t.Fatalf("unexpected provider/baseURL: %s %s", drv.Provider(), drv.BaseURL())
+	if drv.Provider() != ProviderLocal || drv.BaseURL() != "" {
+		t.Fatalf("unexpected provider/baseURL: %s %q", drv.Provider(), drv.BaseURL())
 	}
 
 	// Single PUT
@@ -61,7 +61,10 @@ func TestLocalDriverFullContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req, _ := http.NewRequest(transfer.Method, transfer.URL, bytes.NewReader(body))
+	if !strings.HasPrefix(transfer.URL, localstore.ObjectsRoutePrefix+"/") {
+		t.Fatalf("expected root-relative upload URL, got %q", transfer.URL)
+	}
+	req, _ := http.NewRequest(transfer.Method, srv.URL+transfer.URL, bytes.NewReader(body))
 	for k, v := range transfer.Headers {
 		req.Header.Set(k, v)
 	}
@@ -90,7 +93,7 @@ func TestLocalDriverFullContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		preq, _ := http.NewRequest(pt.Method, pt.URL, bytes.NewReader(partData))
+		preq, _ := http.NewRequest(pt.Method, srv.URL+pt.URL, bytes.NewReader(partData))
 		presp, err := srv.Client().Do(preq)
 		if err != nil || presp.StatusCode != http.StatusOK {
 			t.Fatalf("part put failed: %v", err)
@@ -113,7 +116,10 @@ func TestLocalDriverFullContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	getResp, err := srv.Client().Get(readSigned.URL)
+	if !strings.HasPrefix(readSigned.URL, "/v1/media/files/") {
+		t.Fatalf("expected root-relative read URL, got %q", readSigned.URL)
+	}
+	getResp, err := srv.Client().Get(srv.URL + readSigned.URL)
 	if err != nil || getResp.StatusCode != http.StatusOK {
 		t.Fatalf("signed private read failed: %v", err)
 	}
@@ -453,7 +459,7 @@ func TestAliyunOSSDriverContract(t *testing.T) {
 }
 
 func TestNewLocalDriverRejectsNil(t *testing.T) {
-	if _, err := NewLocalDriver(nil, "", ""); err == nil {
+	if _, err := NewLocalDriver(nil); err == nil {
 		t.Fatal("expected error for nil engine")
 	}
 	u, _ := url.Parse("https://example.com")

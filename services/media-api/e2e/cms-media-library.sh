@@ -68,6 +68,15 @@ req_status() {
   curl -sS -o "$body_file" -w '%{http_code}' "$@"
 }
 
+resolve_url() {
+  local u="$1"
+  if [[ "$u" == http://* || "$u" == https://* ]]; then
+    printf '%s' "$u"
+  else
+    printf '%s%s' "$BASE_URL" "$u"
+  fi
+}
+
 assert_status() {
   local label="$1" expected="$2" actual="$3" body_file="$4"
   if [[ "$actual" == "$expected" ]]; then
@@ -104,7 +113,7 @@ S=$(req_status "$B" -H "X-Media-Key: $MEDIA_KEY" "$BASE_URL/v1/media/readyz")
 assert_status "readyz_auth" 200 "$S" "$B" && assert_jq "readyz_ready" "$B" '.data.status == "ready"'
 
 S=$(req_status "$B" -H "X-Media-Key: $MEDIA_KEY" "$BASE_URL/v1/media/capabilities")
-assert_status "capabilities" 200 "$S" "$B" && assert_jq "cap_provider" "$B" '.data.provider == "local" and (.data.baseURL | length > 0)'
+assert_status "capabilities" 200 "$S" "$B" && assert_jq "cap_provider" "$B" '.data.provider == "local"'
 
 S=$(req_status "$B" "$BASE_URL/v1/media/openapi.json")
 assert_status "openapi" 200 "$S" "$B" && assert_jq "openapi_paths" "$B" '.paths["/v1/media/uploads/{uploadId}/complete"] != null'
@@ -129,7 +138,7 @@ S=$(req_status "$B" -X POST "$BASE_URL/v1/media/uploads" -H "X-Media-Key: $MEDIA
   -d "{\"folderId\":\"$SUB_FOLDER_ID\",\"tags\":[\"e2e\"],\"customFields\":{\"campaign\":\"$RUN_ID\"},\"items\":[{\"clientId\":\"single\",\"fileName\":\"tiny.png\",\"mimeType\":\"image/png\",\"sizeBytes\":$PNG_SIZE,\"checksumSha256\":\"$PNG_SHA256\"}]}")
 assert_status "create_single_upload" 201 "$S" "$B"
 SINGLE_UPLOAD_ID="$(jq -r '.data.uploadId' "$B")"
-SINGLE_PUT_URL="$(jq -r '.data.items[0].upload.url' "$B")"
+SINGLE_PUT_URL="$(resolve_url "$(jq -r '.data.items[0].upload.url' "$B")")"
 
 S=$(req_status "$TMP_DIR/put.out" -X PUT "$SINGLE_PUT_URL" -H "Content-Type: image/png" --data-binary @"$PNG_FILE")
 assert_status "single_presigned_put" 200 "$S" "$TMP_DIR/put.out"
@@ -137,9 +146,9 @@ assert_status "single_presigned_put" 200 "$S" "$TMP_DIR/put.out"
 S=$(req_status "$B" -X POST "$BASE_URL/v1/media/uploads/$SINGLE_UPLOAD_ID/complete" -H "X-Media-Key: $MEDIA_KEY" -H "Content-Type: application/json" -d '{}')
 assert_status "complete_single" 200 "$S" "$B" && assert_jq "complete_single_status" "$B" '.data.status == "COMPLETED" and .data.items[0].asset.checksumSha256 == "'"$PNG_SHA256"'"'
 ASSET1_ID="$(jq -r '.data.items[0].assetId' "$B")"
-ASSET1_URL="$(jq -r '.data.items[0].asset.url' "$B")"
+ASSET1_URL="$(resolve_url "$(jq -r '.data.items[0].asset.url' "$B")")"
 
-S=$(req_status "$TMP_DIR/dl.bin" -H "Range: bytes=0-7" "$BASE_URL$ASSET1_URL")
+S=$(req_status "$TMP_DIR/dl.bin" -H "Range: bytes=0-7" "$ASSET1_URL")
 assert_status "public_range_get" 206 "$S" "$TMP_DIR/dl.bin"
 
 # Wait up to 5s for FormatWorker thumbnail READY
@@ -148,8 +157,8 @@ for _ in $(seq 1 20); do
   S=$(req_status "$B" -H "X-Media-Key: $MEDIA_KEY" "$BASE_URL/v1/media/assets/$ASSET1_ID")
   if [[ "$S" == "200" ]] && jq -e '.data.formats.thumbnail.status == "READY" and (.data.formats.thumbnail.url | length > 0)' "$B" >/dev/null; then
     THUMB_READY=1
-    THUMB_URL="$(jq -r '.data.formats.thumbnail.url' "$B")"
-    S=$(req_status "$TMP_DIR/thumb.png" "$BASE_URL$THUMB_URL")
+    THUMB_URL="$(resolve_url "$(jq -r '.data.formats.thumbnail.url' "$B")")"
+    S=$(req_status "$TMP_DIR/thumb.png" "$THUMB_URL")
     assert_status "get_thumbnail" 200 "$S" "$TMP_DIR/thumb.png"
     break
   fi
@@ -170,7 +179,7 @@ S=$(req_status "$B" -X POST "$BASE_URL/v1/media/uploads" -H "X-Media-Key: $MEDIA
   -d "{\"folderId\":\"$SUB_FOLDER_ID\",\"items\":[{\"clientId\":\"p1\",\"fileName\":\"p1.png\",\"mimeType\":\"image/png\",\"sizeBytes\":$PNG_SIZE},{\"clientId\":\"p2\",\"fileName\":\"p2.png\",\"mimeType\":\"image/png\",\"sizeBytes\":$PNG_SIZE}]}")
 assert_status "create_partial_order" 201 "$S" "$B"
 PARTIAL_UPLOAD_ID="$(jq -r '.data.uploadId' "$B")"
-P1_URL="$(jq -r '.data.items[0].upload.url' "$B")"
+P1_URL="$(resolve_url "$(jq -r '.data.items[0].upload.url' "$B")")"
 
 S=$(req_status "$TMP_DIR/p1.out" -X PUT "$P1_URL" -H "Content-Type: image/png" --data-binary @"$PNG_FILE")
 assert_status "put_p1" 200 "$S" "$TMP_DIR/p1.out"
@@ -197,13 +206,13 @@ PART_COUNT="$(jq -r '.data.items[0].upload.partCount' "$B")"
 S=$(req_status "$TMP_DIR/resign.json" -X POST "$BASE_URL/v1/media/uploads/$MP_UPLOAD_ID/parts" -H "X-Media-Key: $MEDIA_KEY" -H "Content-Type: application/json" \
   -d "{\"itemId\":\"$MP_ITEM_ID\",\"partNumbers\":[2]}")
 assert_status "resign_part_2" 200 "$S" "$TMP_DIR/resign.json"
-RESIGNED_P2_URL="$(jq -r '.data.parts[0].url' "$TMP_DIR/resign.json")"
+RESIGNED_P2_URL="$(resolve_url "$(jq -r '.data.parts[0].url' "$TMP_DIR/resign.json")")"
 
 for idx in $(seq 0 $((PART_COUNT - 1))); do
   PNUM=$(jq -r ".data.items[0].upload.parts[$idx].partNumber" "$B")
   POFF=$(jq -r ".data.items[0].upload.parts[$idx].offsetBytes" "$B")
   PLEN=$(jq -r ".data.items[0].upload.parts[$idx].sizeBytes" "$B")
-  PURL=$(jq -r ".data.items[0].upload.parts[$idx].url" "$B")
+  PURL="$(resolve_url "$(jq -r ".data.items[0].upload.parts[$idx].url" "$B")")"
   if [[ "$PNUM" == "2" ]]; then
     PURL="$RESIGNED_P2_URL"
   fi
@@ -218,13 +227,13 @@ PRIVATE_ASSET_ID="$(jq -r '.data.items[0].assetId' "$B")"
 PRIVATE_KEY="$(jq -r '.data.items[0].asset.storageKey' "$B")"
 
 # Unsigned private access must return 403; signed-url must return 200
-S=$(req_status "$TMP_DIR/priv_unauth" "$BASE_URL/media/$PRIVATE_KEY")
+S=$(req_status "$TMP_DIR/priv_unauth" "$BASE_URL/v1/media/files/$PRIVATE_KEY")
 assert_status "private_unsigned_forbidden" 403 "$S" "$TMP_DIR/priv_unauth"
 
 S=$(req_status "$B" -X POST "$BASE_URL/v1/media/assets/$PRIVATE_ASSET_ID/signed-url" -H "X-Media-Key: $MEDIA_KEY" -H "Content-Type: application/json" -d '{"ttlSeconds":120}')
 assert_status "create_signed_url" 200 "$S" "$B"
-SIGNED_PATH="$(jq -r '.data.url' "$B")"
-S=$(req_status "$TMP_DIR/priv_ok" "$BASE_URL$SIGNED_PATH")
+SIGNED_PATH="$(resolve_url "$(jq -r '.data.url' "$B")")"
+S=$(req_status "$TMP_DIR/priv_ok" "$SIGNED_PATH")
 assert_status "private_signed_read" 200 "$S" "$TMP_DIR/priv_ok"
 
 echo "==> 6. Upload Security Blocklist & Disguised HTML Rejection"
@@ -236,7 +245,7 @@ S=$(req_status "$B" -X POST "$BASE_URL/v1/media/uploads" -H "X-Media-Key: $MEDIA
   -d "{\"items\":[{\"fileName\":\"fake.jpg\",\"mimeType\":\"image/jpeg\",\"sizeBytes\":$HTML_SIZE}]}")
 assert_status "create_disguised_upload" 201 "$S" "$B"
 FAKE_UP_ID="$(jq -r '.data.uploadId' "$B")"
-FAKE_PUT_URL="$(jq -r '.data.items[0].upload.url' "$B")"
+FAKE_PUT_URL="$(resolve_url "$(jq -r '.data.items[0].upload.url' "$B")")"
 S=$(req_status "$TMP_DIR/fake.out" -X PUT "$FAKE_PUT_URL" -H "Content-Type: image/jpeg" --data-binary @"$HTML_FILE")
 assert_status "put_disguised_html" 200 "$S" "$TMP_DIR/fake.out"
 S=$(req_status "$B" -X POST "$BASE_URL/v1/media/uploads/$FAKE_UP_ID/complete" -H "X-Media-Key: $MEDIA_KEY" -H "Content-Type: application/json" -d '{}')
@@ -279,7 +288,7 @@ if [[ "$PURGED" != "1" ]]; then
   echo "FAIL [purge_op]: operation $OP_ID did not succeed" >&2
   FAILURES+=("purge_op")
 fi
-S=$(req_status "$TMP_DIR/purged_get" "$BASE_URL$ASSET1_URL")
+S=$(req_status "$TMP_DIR/purged_get" "$ASSET1_URL")
 assert_status "purged_object_404" 404 "$S" "$TMP_DIR/purged_get"
 
 echo "==> 8. MCP Streamable HTTP Workflow"
@@ -291,7 +300,7 @@ S=$(req_status "$B" -X POST "$BASE_URL/v1/media/mcp" -H "X-Media-Key: $MEDIA_KEY
   -d "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"media_create_uploads\",\"arguments\":{\"items\":[{\"clientId\":\"mcp\",\"fileName\":\"mcp.png\",\"mimeType\":\"image/png\",\"sizeBytes\":$PNG_SIZE}]}}}")
 assert_status "mcp_create_uploads" 200 "$S" "$B"
 MCP_UPLOAD_ID="$(jq -r '.result.structuredContent.data.uploadId' "$B")"
-MCP_PUT_URL="$(jq -r '.result.structuredContent.data.items[0].upload.url' "$B")"
+MCP_PUT_URL="$(resolve_url "$(jq -r '.result.structuredContent.data.items[0].upload.url' "$B")")"
 
 S=$(req_status "$TMP_DIR/mcp_put.out" -X PUT "$MCP_PUT_URL" -H "Content-Type: image/png" --data-binary @"$PNG_FILE")
 assert_status "mcp_direct_put" 200 "$S" "$TMP_DIR/mcp_put.out"

@@ -3,7 +3,7 @@
 ## 1. 认证与响应规范
 
 - **控制面入口**：`/v1/media/*` 除 `healthz`、`openapi.json`、`swagger/` 外，均需携带 `X-Media-Key`。
-- **数据面入口（仅 `Provider=local`）**：`/storage/v1/objects/:visibility/:filename` 与 `/media/:visibility/:filename` 不携带 `X-Media-Key`，由 URL Query 中的短期 HMAC 签名鉴权。
+- **数据面入口（仅 `Provider=local`）**：`/v1/media/objects/:visibility/:filename` 与 `/v1/media/files/:visibility/:filename` 不携带 `X-Media-Key`，由 URL Query 中的短期 HMAC 签名鉴权；返回根相对绝对路径，前端统一用 `new URL(url, apiOrigin)` 解析。
 - **统一包络**：控制面 JSON 统一返回 `{ "code": "OK", "message": "success", "data": ..., "traceId": "..." }`；错误响应返回对应 `code` 与 `traceId`。
 
 ## 2. 系统与能力发现

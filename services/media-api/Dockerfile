@@ -6,7 +6,6 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 
-COPY pkg/apikit ./pkg/apikit
 COPY services/media-api ./services/media-api
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/media-api ./services/media-api
 

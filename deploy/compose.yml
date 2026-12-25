@@ -39,11 +39,11 @@ services:
       MEDIA_ACCESS_APIKEYSHA256: ${MEDIA_ACCESS_APIKEYSHA256:-}
       MEDIA_POSTGRES_DSN: ${MEDIA_POSTGRES_DSN:?set MEDIA_POSTGRES_DSN in .env}
       MEDIA_ACCESS_CONTEXTHOOK_ENDPOINT: ${MEDIA_ACCESS_CONTEXTHOOK_ENDPOINT:-}
+      MEDIA_CORS_ALLOWEDORIGINS: ${MEDIA_CORS_ALLOWEDORIGINS:-}
+      MEDIA_CORS_ALLOWCREDENTIALS: ${MEDIA_CORS_ALLOWCREDENTIALS:-false}
       MEDIA_STORAGE_PROVIDER: ${MEDIA_STORAGE_PROVIDER:-local}
       MEDIA_STORAGE_LOCAL_ROOT: ${MEDIA_STORAGE_LOCAL_ROOT:-./var/media}
-      MEDIA_STORAGE_LOCAL_PUBLICPATH: ${MEDIA_STORAGE_LOCAL_PUBLICPATH:-/media}
-      MEDIA_STORAGE_LOCAL_PUBLICBASEURL: ${MEDIA_STORAGE_LOCAL_PUBLICBASEURL:-}
-      MEDIA_STORAGE_LOCAL_UPLOADBASEURL: ${MEDIA_STORAGE_LOCAL_UPLOADBASEURL:-}
+      MEDIA_STORAGE_LOCAL_PUBLICPATH: ${MEDIA_STORAGE_LOCAL_PUBLICPATH:-/v1/media/files}
       MEDIA_STORAGE_COS_BUCKET: ${MEDIA_STORAGE_COS_BUCKET:-}
       MEDIA_STORAGE_COS_REGION: ${MEDIA_STORAGE_COS_REGION:-}
       MEDIA_STORAGE_COS_ENDPOINT: ${MEDIA_STORAGE_COS_ENDPOINT:-}
@@ -68,16 +68,15 @@ services:
       timeout: 3s
       retries: 20
 
-  gateway:
-    image: caddy:2-alpine
+  cloudflared:
+    image: cloudflare/cloudflared:latest
     restart: unless-stopped
     depends_on:
       media-api:
         condition: service_healthy
-    ports:
-      - "${GATEWAY_HTTP_PORT:-8000}:8000"
-    volumes:
-      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
 
 volumes:
   media-objects:

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aittacms/services/pkg/apikit/apperror"
-	"github.com/aittacms/services/pkg/apikit/tracing"
+	"github.com/aittacms/apikit/apperror"
+	"github.com/aittacms/apikit/tracing"
 	"github.com/zeromicro/go-zero/core/logx"
 )
 

@@ -6,10 +6,9 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
-	"strings"
 
-	"github.com/aittacms/services/pkg/apikit/apiresponse"
-	"github.com/aittacms/services/pkg/apikit/apperror"
+	"github.com/aittacms/apikit/apiresponse"
+	"github.com/aittacms/apikit/apperror"
 
 	"github.com/aittacms/services/services/media-api/internal/localstore"
 	"github.com/aittacms/services/services/media-api/internal/mcp"
@@ -92,8 +91,7 @@ func CapabilitiesHandler(s *svc.ServiceContext) http.HandlerFunc {
 			apperror.WriteError(r.Context(), w, apperror.New(apperror.CodeServiceNotReady, nil))
 			return
 		}
-		ctx := media.WithRequestBaseURL(r.Context(), requestBaseURL(r))
-		apiresponse.OK(ctx, w, s.Media.Capabilities(ctx))
+		apiresponse.OK(r.Context(), w, s.Media.Capabilities(r.Context()))
 	}
 }
 
@@ -131,8 +129,7 @@ func MCPHandler(s *svc.ServiceContext) http.HandlerFunc {
 		Media: mediaSvc,
 	})
 	return func(w http.ResponseWriter, r *http.Request) {
-		ctx := media.WithRequestBaseURL(r.Context(), requestBaseURL(r))
-		h.ServeHTTP(w, r.WithContext(ctx))
+		h.ServeHTTP(w, r)
 	}
 }
 
@@ -141,25 +138,6 @@ func LocalStaticHandler(s *svc.ServiceContext) http.Handler {
 		return http.NotFoundHandler()
 	}
 	return localstore.PublicReadHandler(s.LocalEngine)
-}
-
-func requestBaseURL(r *http.Request) string {
-	host := strings.TrimSpace(r.Header.Get("X-Forwarded-Host"))
-	if host == "" {
-		host = strings.TrimSpace(r.Host)
-	}
-	if host == "" {
-		return ""
-	}
-	scheme := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto"))
-	if scheme == "" {
-		if r.TLS != nil {
-			scheme = "https"
-		} else {
-			scheme = "http"
-		}
-	}
-	return scheme + "://" + host
 }
 
 func metricBool(v bool) string {

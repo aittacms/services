@@ -3,7 +3,7 @@
 `media-api` 是基于 `go-zero` 的独立 CMS 媒体库微服务，采用**控制面与数据面分离**架构：
 
 - **控制面（`/v1/media/*` + MCP `/v1/media/mcp`）**：只处理元数据、目录、签发与确认，不中转任何文件字节流。
-- **数据面（`local` / `tencent_cos` / `aliyun_oss`）**：全部统一走 **临时签发 `baseURL` + 预签名 `PUT` 卡券 → 客户端直传数据面 → 订单式确认落库**。当 `Provider=local` 时，内置轻量 `localstore` 挂载于同一进程内，协议行为与 COS/OSS 完全一致。
+- **数据面（`local` / `tencent_cos` / `aliyun_oss`）**：全部统一走 **预签名 `PUT` 卡券 → 客户端直传数据面 → 订单式确认落库**。当 `Provider=local` 时，内置轻量 `localstore` 挂载于同一进程并统一收口在 `/v1/media/objects/*` 与 `/v1/media/files/*`（返回根相对绝对路径，前端统一用 `new URL(url, apiOrigin)` 解析），云存储返回完整 `https://` URL。
 
 完整接口与接入规范见 [API.md](./API.md)、[INTEGRATION.md](./INTEGRATION.md)，平台级规范见 [后端开发规范](../../docs/backend-development.md) 与 [数据表设计规范](../../docs/data-design.md)。
 

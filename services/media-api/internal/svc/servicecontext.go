@@ -61,6 +61,9 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 	if err := c.CustomFields.Validate(); err != nil {
 		return nil, fmt.Errorf("validate custom fields: %w", err)
 	}
+	if err := c.CORS.Validate(); err != nil {
+		return nil, fmt.Errorf("validate cors: %w", err)
+	}
 	if err := c.Access.NormalizeCredential(); err != nil {
 		return nil, fmt.Errorf("normalize access credential: %w", err)
 	}

@@ -11,11 +11,13 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/aittacms/services/pkg/apikit/apperror"
-	"github.com/aittacms/services/pkg/apikit/tracing"
+	"github.com/aittacms/apikit/apperror"
+	"github.com/aittacms/apikit/tracing"
 	"github.com/zeromicro/go-zero/rest"
 
 	"github.com/aittacms/services/services/media-api/internal/access"
@@ -54,11 +56,15 @@ func startTestHTTPServer(t *testing.T) (baseURL string, apiKey string, ctx *svc.
 		Access: config.AccessConfig{
 			ApiKey: apiKey,
 		},
+		CORS: config.CORSConfig{
+			AllowedOrigins:   []string{"https://admin.example.com"},
+			AllowCredentials: true,
+		},
 		Storage: config.StorageConfig{
 			Provider: "local",
 			Local: config.LocalStorageConfig{
 				Root:       t.TempDir(),
-				PublicPath: "/media",
+				PublicPath: "/v1/media/files",
 			},
 		},
 		Upload: config.UploadConfig{
@@ -90,7 +96,7 @@ func startTestHTTPServer(t *testing.T) (baseURL string, apiKey string, ctx *svc.
 	if err != nil {
 		t.Fatal(err)
 	}
-	pipeline.PublicPrefixes = []string{localstore.ObjectsRoutePrefix, "/media"}
+	pipeline.PublicPrefixes = []string{localstore.ObjectsRoutePrefix, "/v1/media/files"}
 
 	signingSeed := sha256.Sum256([]byte("media-api/localstore-signing/v1\x00" + cfg.Access.ApiKeySHA256))
 	drv, eng, err := cfg.Storage.BuildDriver(signingSeed[:])
@@ -105,7 +111,11 @@ func startTestHTTPServer(t *testing.T) (baseURL string, apiKey string, ctx *svc.
 
 	restConf := cfg.ToRestConf()
 	restConf.Log.Stat = false
-	server := rest.MustNewServer(restConf, rest.WithNotFoundHandler(handler.LocalStaticHandler(svcCtx)))
+	server := rest.MustNewServer(
+		restConf,
+		rest.WithRouter(handler.NewCORSRouter(cfg.CORS.ToApikit())),
+		rest.WithNotFoundHandler(handler.LocalStaticHandler(svcCtx)),
+	)
 	server.Use(rest.ToMiddleware(func(next http.Handler) http.Handler {
 		return requestlog.WithRequestMetadata(
 			tracing.NewMiddleware(requestlog.RequestObserver{})(
@@ -226,7 +236,11 @@ func TestGoZeroServerFullTwoPlaneFlow(t *testing.T) {
 	item1 := items[1].(map[string]any)
 
 	// Upload item 0 directly to localstore (NO X-Media-Key!)
-	put0Req, _ := http.NewRequest(http.MethodPut, item0["upload"].(map[string]any)["url"].(string), bytes.NewReader(png))
+	item0URL := item0["upload"].(map[string]any)["url"].(string)
+	if !strings.HasPrefix(item0URL, "/v1/media/objects/") {
+		t.Fatalf("expected root-relative upload url under /v1/media/objects/, got %q", item0URL)
+	}
+	put0Req, _ := http.NewRequest(http.MethodPut, baseURL+item0URL, bytes.NewReader(png))
 	put0Req.Header.Set("Content-Type", "image/png")
 	put0Res, err := http.DefaultClient.Do(put0Req)
 	if err != nil || put0Res.StatusCode != http.StatusOK {
@@ -241,7 +255,11 @@ func TestGoZeroServerFullTwoPlaneFlow(t *testing.T) {
 	}
 
 	// Upload item 1 (private) & complete
-	put1Req, _ := http.NewRequest(http.MethodPut, item1["upload"].(map[string]any)["url"].(string), bytes.NewReader(png))
+	item1URL := item1["upload"].(map[string]any)["url"].(string)
+	if !strings.HasPrefix(item1URL, "/v1/media/objects/") {
+		t.Fatalf("expected root-relative upload url under /v1/media/objects/, got %q", item1URL)
+	}
+	put1Req, _ := http.NewRequest(http.MethodPut, baseURL+item1URL, bytes.NewReader(png))
 	put1Req.Header.Set("Content-Type", "image/png")
 	put1Res, err := http.DefaultClient.Do(put1Req)
 	if err != nil || put1Res.StatusCode != http.StatusOK {
@@ -295,4 +313,80 @@ func TestGoZeroServerFullTwoPlaneFlow(t *testing.T) {
 		t.Fatalf("filtered ListAssets failed: %d %+v", listResp.StatusCode, listBody)
 	}
 	_ = context.Background()
+}
+
+func TestSingleRoutePrefixAndCORSIntegration(t *testing.T) {
+	baseURL, apiKey, svcCtx := startTestHTTPServer(t)
+
+	// Single route-prefix invariant: all public prefixes stay under /v1/media/.
+	for _, prefix := range svcCtx.Access.PublicPrefixes {
+		if !strings.HasPrefix(prefix, "/v1/media/") {
+			t.Fatalf("public prefix %q must stay under /v1/media/", prefix)
+		}
+	}
+	if !strings.HasPrefix(localstore.ObjectsRoutePrefix, "/v1/media/") {
+		t.Fatalf("ObjectsRoutePrefix %q must stay under /v1/media/", localstore.ObjectsRoutePrefix)
+	}
+	if !strings.HasPrefix(svcCtx.LocalEngine.PublicPath(), "/v1/media/") {
+		t.Fatalf("LocalEngine.PublicPath %q must stay under /v1/media/", svcCtx.LocalEngine.PublicPath())
+	}
+
+	// Preflight on control plane (must return 204, NOT 401/405).
+	preReq, _ := http.NewRequest(http.MethodOptions, baseURL+"/v1/media/uploads", nil)
+	preReq.Header.Set("Origin", "https://admin.example.com")
+	preReq.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	preReq.Header.Set("Access-Control-Request-Headers", "X-Media-Key, Content-Type")
+	preResp, err := http.DefaultClient.Do(preReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = preResp.Body.Close()
+	if preResp.StatusCode != http.StatusNoContent {
+		t.Fatalf("preflight /v1/media/uploads status = %d, want 204", preResp.StatusCode)
+	}
+	if got := preResp.Header.Get("Access-Control-Allow-Origin"); got != "https://admin.example.com" {
+		t.Fatalf("ACAO = %q", got)
+	}
+	if !strings.Contains(preResp.Header.Get("Access-Control-Allow-Headers"), "X-Media-Key") {
+		t.Fatalf("Allow-Headers missing X-Media-Key: %q", preResp.Header.Get("Access-Control-Allow-Headers"))
+	}
+	if !slices.Contains(preResp.Header.Values("Vary"), "Origin") {
+		t.Fatalf("Vary missing Origin: %v", preResp.Header.Values("Vary"))
+	}
+
+	// Preflight on local upload data plane.
+	objPreReq, _ := http.NewRequest(http.MethodOptions, baseURL+"/v1/media/objects/uploads/test.png", nil)
+	objPreReq.Header.Set("Origin", "https://admin.example.com")
+	objPreReq.Header.Set("Access-Control-Request-Method", http.MethodPut)
+	objPreResp, err := http.DefaultClient.Do(objPreReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = objPreResp.Body.Close()
+	if objPreResp.StatusCode != http.StatusNoContent || objPreResp.Header.Get("Access-Control-Allow-Origin") != "https://admin.example.com" {
+		t.Fatalf("preflight /v1/media/objects failed: status=%d acao=%q", objPreResp.StatusCode, objPreResp.Header.Get("Access-Control-Allow-Origin"))
+	}
+
+	// Regular GET on local static path (unmatched route -> LocalStaticHandler) still carries CORS headers.
+	fileReq, _ := http.NewRequest(http.MethodGet, baseURL+"/v1/media/files/uploads/missing.png", nil)
+	fileReq.Header.Set("Origin", "https://admin.example.com")
+	fileResp, err := http.DefaultClient.Do(fileReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = fileResp.Body.Close()
+	if fileResp.Header.Get("Access-Control-Allow-Origin") != "https://admin.example.com" {
+		t.Fatalf("static handler missing ACAO: %q", fileResp.Header.Get("Access-Control-Allow-Origin"))
+	}
+
+	// Regular API response exposes canonical protocol headers.
+	apiResp, _ := doJSON(t, http.MethodGet, baseURL+"/v1/media/capabilities", apiKey, nil, map[string]string{
+		"Origin": "https://admin.example.com",
+	})
+	if apiResp.StatusCode != http.StatusOK {
+		t.Fatalf("capabilities status = %d", apiResp.StatusCode)
+	}
+	if got := apiResp.Header.Get("Access-Control-Expose-Headers"); got != "X-Trace-ID, Location, ETag, Retry-After" {
+		t.Fatalf("Expose-Headers = %q", got)
+	}
 }

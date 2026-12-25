@@ -3,11 +3,32 @@ package handler
 import (
 	"net/http"
 
+	apikitcors "github.com/aittacms/apikit/cors"
 	"github.com/zeromicro/go-zero/rest"
+	"github.com/zeromicro/go-zero/rest/httpx"
+	"github.com/zeromicro/go-zero/rest/router"
 
 	"github.com/aittacms/services/services/media-api/internal/localstore"
 	"github.com/aittacms/services/services/media-api/internal/svc"
 )
+
+type corsRouter struct {
+	httpx.Router
+	mw func(http.Handler) http.Handler
+}
+
+func (c corsRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	c.mw(c.Router).ServeHTTP(w, r)
+}
+
+// NewCORSRouter wraps go-zero's default router with CORS middleware so preflight
+// OPTIONS requests and unmatched static localstore paths are handled consistently.
+func NewCORSRouter(cfg apikitcors.Config) httpx.Router {
+	return corsRouter{
+		Router: router.NewRouter(),
+		mw:     apikitcors.NewMiddleware(cfg),
+	}
+}
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(
