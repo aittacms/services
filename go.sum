@@ -1,7 +1,7 @@
 github.com/JsonLee12138/confy v0.1.0 h1:7IqbiWW5opa6hYQ1UMP6N314d+tRTfmenpj9KUpJl2Y=
 github.com/JsonLee12138/confy v0.1.0/go.mod h1:Qh9rydHDTCQbcAhfR6QY4LbnNukfDrLm/ocHMLMLGYU=
-github.com/aittacms/apikit v0.1.0 h1:/tjP7NRIopbdreO0N/yYCNbVnqkabSZLLuJnfHldYHM=
-github.com/aittacms/apikit v0.1.0/go.mod h1:+NyZlk7Lw8DHEpLqBGQ4xaB1K3RkE6/oSaWkEwQocgk=
+github.com/aittacms/apikit v0.1.1 h1:hH8MrS1jZCEnHAtPvl82yNrRUtSOt4XWZS5Z3PIoy90=
+github.com/aittacms/apikit v0.1.1/go.mod h1:+NyZlk7Lw8DHEpLqBGQ4xaB1K3RkE6/oSaWkEwQocgk=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/cenkalti/backoff/v5 v5.0.3 h1:ZN+IMa753KfX5hd8vVaMixjnqRZ3y8CuJKRKj1xcsSM=

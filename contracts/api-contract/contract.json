@@ -292,7 +292,7 @@
     {
       "code": "SERVICE_NOT_READY",
       "httpStatus": 503,
-      "defaultMessage": "媒体服务尚未就绪",
+      "defaultMessage": "服务尚未就绪",
       "retryable": true,
       "owner": "domain",
       "deprecated": false
